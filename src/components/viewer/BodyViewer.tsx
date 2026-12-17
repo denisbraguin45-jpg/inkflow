@@ -411,6 +411,16 @@ export default function BodyViewer({
     return () => window.clearTimeout(timer);
   }, [bodyKey, data]);
 
+  /* Reenquadra a câmera ao mudar gênero ou altura */
+  useEffect(() => {
+    const refs = sceneRefs.current;
+    if (!refs) return;
+    const c = defaultCamera(body.heightCm, refs.camera.aspect);
+    refs.camera.position.set(...c.position);
+    refs.controls.target.set(...c.target);
+    refs.controls.update();
+  }, [body.gender, body.heightCm]);
+
   /* Tom de pele */
   useEffect(() => {
     const refs = sceneRefs.current;
