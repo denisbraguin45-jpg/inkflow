@@ -355,7 +355,7 @@ export default function EditorClient({
         {/* Coluna esquerda: corpo */}
         <div className="order-2 space-y-4 xl:order-1">
           <section className="card p-4">
-            <h2 className="font-display text-lg text-cream">Corpo</h2>
+            <h2 className="font-display text-lg text-cream">Body · Composition</h2>
             <div className="mt-3">
               <p className="label">Modelo</p>
               <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-line bg-panel2 p-1">
@@ -479,7 +479,7 @@ export default function EditorClient({
           </section>
 
           <section className="card p-4">
-            <h2 className="font-display text-lg text-cream">Regiões</h2>
+            <h2 className="font-display text-lg text-cream">Regions · Camera</h2>
             <p className="mt-0.5 text-[11px] text-muted">Atalhos de câmera (12 regiões do corpo)</p>
             <div className="mt-3 grid grid-cols-2 gap-1.5">
               {REGION_VIEWS.map((r) => (
@@ -502,7 +502,7 @@ export default function EditorClient({
 
         {/* Centro: viewer */}
         <div className="order-1 xl:order-2">
-          <div className="relative h-[56vh] min-h-[420px] overflow-hidden rounded-2xl border border-line bg-[#e9e4dd] xl:sticky xl:top-6 xl:h-[calc(100vh-150px)] xl:min-h-[600px]">
+          <div className="relative h-[56vh] min-h-[420px] overflow-hidden rounded-2xl border border-line bg-[#e3ddd3] xl:sticky xl:top-6 xl:h-[calc(100vh-150px)] xl:min-h-[600px]" style={{ boxShadow: "inset 0 0 90px rgba(40,30,20,0.08)" }}>
             <BodyViewer
               body={body}
               tattoos={tattoos}
@@ -558,7 +558,7 @@ export default function EditorClient({
         <div className="order-3 space-y-4">
           <section className="card p-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg text-cream">Desenhos</h2>
+              <h2 className="font-display text-lg text-cream">Project · Assets</h2>
               <Link href="/library" className="text-xs text-copper hover:underline">
                 Biblioteca →
               </Link>
@@ -605,7 +605,7 @@ export default function EditorClient({
 
           <section className="card p-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg text-cream">Camadas</h2>
+              <h2 className="font-display text-lg text-cream">Layers</h2>
               <span className="text-[11px] text-muted tabular-nums">{tattoos.length}/10</span>
             </div>
             {tattoos.length === 0 ? (
@@ -665,7 +665,7 @@ export default function EditorClient({
           </section>
 
           <section className="card p-4">
-            <h2 className="font-display text-lg text-cream">Ajustes da tatuagem</h2>
+            <h2 className="font-display text-lg text-cream">Properties · Transform</h2>
             {!selected ? (
               <p className="mt-2 text-xs text-muted">Selecione uma camada acima ou aplique um desenho no corpo.</p>
             ) : (
@@ -1085,6 +1085,75 @@ export default function EditorClient({
           )}
         </div>
       </div>
+
+      {/* Timeline (camadas em linha, estilo After Effects) */}
+      <section className="card px-3 py-2.5">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-base text-cream">Timeline · Camadas</h2>
+          <span className="text-[11px] text-muted tabular-nums">{tattoos.length}/10</span>
+        </div>
+        {tattoos.length === 0 ? (
+          <p className="mt-2 text-xs text-muted">Nenhuma tatuagem na composição. Escolha um desenho e clique no corpo.</p>
+        ) : (
+          <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+            {[...tattoos]
+              .sort((a, b) => a.sortOrder - b.sortOrder)
+              .map((t) => (
+                <div
+                  key={t.id}
+                  className={`flex min-w-[150px] items-center gap-2 rounded-xl border px-2 py-1.5 transition ${
+                    store.selectedId === t.id ? "border-copper/60 bg-copper/10" : "border-line bg-panel2/60"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => store.select(t.id)}
+                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={t.assetUrl}
+                      alt=""
+                      className="h-9 w-9 shrink-0 rounded-lg bg-[#221e1a] object-contain p-0.5"
+                    />
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-medium text-cream">{t.assetName}</span>
+                      <span className="block text-[10px] text-muted tabular-nums">
+                        {formatCm(t.widthCm)} × {formatCm(t.heightCm)}
+                      </span>
+                    </span>
+                  </button>
+                  <div className="flex shrink-0 flex-col gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => store.updateTattoo(t.id, { visible: !t.visible })}
+                      className="text-[11px] text-muted hover:text-cream"
+                      title="Visibilidade"
+                    >
+                      {t.visible ? "◉" : "○"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => store.moveLayer(t.id, 1)}
+                      className="text-[11px] text-muted hover:text-cream"
+                      title="Trazer para frente"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => store.moveLayer(t.id, -1)}
+                      className="text-[11px] text-muted hover:text-cream"
+                      title="Enviar para trás"
+                    >
+                      ↓
+                    </button>
+                  </div>
+                </div>
+              ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

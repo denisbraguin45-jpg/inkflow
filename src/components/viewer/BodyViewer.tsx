@@ -41,7 +41,7 @@ interface Props {
   className?: string;
 }
 
-const STAGE_BG = "#e9e4dd";
+const STAGE_BG = "#e3ddd3";
 
 const textureCache = new Map<string, THREE.Texture>();
 
@@ -201,10 +201,12 @@ export default function BodyViewer({
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
     renderer.domElement.style.touchAction = "none";
+    renderer.shadowMap.enabled = false;
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(STAGE_BG);
+    scene.fog = new THREE.Fog(STAGE_BG, 2.4, 6.5);
 
     const initial = bodyRef.current;
     const initialAspect = (container.clientWidth || 640) / (container.clientHeight || 560);
@@ -225,14 +227,14 @@ export default function BodyViewer({
     });
 
     // Luz de estúdio claro: escultura de gesso com sombras suaves
-    scene.add(new THREE.HemisphereLight(0xfffaf3, 0x7d7165, 0.85));
-    const key = new THREE.DirectionalLight(0xfff3e4, 2.15);
+    scene.add(new THREE.HemisphereLight(0xfffaf3, 0x7d7165, 0.78));
+    const key = new THREE.DirectionalLight(0xfff3e4, 1.95);
     key.position.set(1.9, 2.6, 2.1);
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0xdde7ff, 0.38);
+    const fill = new THREE.DirectionalLight(0xdde7ff, 0.45);
     fill.position.set(-2.2, 1.2, 1.5);
     scene.add(fill);
-    const rim = new THREE.DirectionalLight(0xffffff, 1.05);
+    const rim = new THREE.DirectionalLight(0xffffff, 1.15);
     rim.position.set(-1.0, 2.3, -2.6);
     scene.add(rim);
 
@@ -248,7 +250,7 @@ export default function BodyViewer({
 
     const bodyMaterial = new THREE.MeshStandardMaterial({
       color: new THREE.Color(skinHex(initial.skinTone)),
-      roughness: 0.9,
+      roughness: 0.86,
       metalness: 0,
     });
     const bodyMesh = new THREE.Mesh(buildBodyGeometry(data, initial), bodyMaterial);
