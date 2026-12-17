@@ -1,0 +1,17 @@
+node_modules
+.next
+out
+build
+dist
+*.log
+.env
+.env.*
+!.env.example
+.vercel
+prisma/inkflow.db
+prisma/inkflow.db-journal
+data/uploads
+*.tsbuildinfo
+next-env.d.ts
+src/generated
+.body-cache

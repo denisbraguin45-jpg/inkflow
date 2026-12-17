@@ -1,0 +1,187 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Arquivos enviados (desenhos da biblioteca) guardados no banco para funcionar em serverless.
+model Upload {
+  fileName  String   @id
+  bytes     Bytes
+  createdAt DateTime @default(now())
+}
+
+model User {
+  id          String         @id @default(cuid())
+  email       String         @unique
+  name        String?
+  createdAt   DateTime       @default(now())
+  memberships StudioMember[]
+}
+
+model Studio {
+  id            String         @id @default(cuid())
+  name          String
+  whatsapp      String         @default("")
+  plan          String         @default("founder")
+  createdAt     DateTime       @default(now())
+  members       StudioMember[]
+  clients       Client[]
+  assets        TattooAsset[]
+  projects      Project[]
+  quotes        Quote[]
+  priceSettings PriceSettings?
+}
+
+model StudioMember {
+  id        String   @id @default(cuid())
+  studioId  String
+  userId    String
+  role      String   @default("owner")
+  createdAt DateTime @default(now())
+  studio    Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([studioId, userId])
+  @@index([userId])
+}
+
+model Client {
+  id        String    @id @default(cuid())
+  studioId  String
+  name      String
+  whatsapp  String    @default("")
+  notes     String    @default("")
+  createdAt DateTime  @default(now())
+  studio    Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  projects  Project[]
+  quotes    Quote[]
+
+  @@index([studioId])
+}
+
+model TattooAsset {
+  id           String          @id @default(cuid())
+  studioId     String
+  name         String
+  category     String          @default("Sem categoria")
+  favorite     Boolean         @default(false)
+  fileName     String
+  mime         String
+  size         Int             @default(0)
+  width        Int             @default(0)
+  height       Int             @default(0)
+  createdAt    DateTime        @default(now())
+  studio       Studio          @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  projectItems ProjectTattoo[]
+
+  @@index([studioId])
+}
+
+model Project {
+  id         String         @id @default(cuid())
+  studioId   String
+  clientId   String?
+  name       String
+  bodyGender String         @default("female")
+  bodyPreset String         @default("atletico")
+  bodyMass   Float          @default(0.35)
+  bodyMuscle Float          @default(0.5)
+  heightCm   Float          @default(168)
+  skinTone   String         @default("natural")
+  isArchived Boolean        @default(false)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  studio     Studio         @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  client     Client?        @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  tattoos    ProjectTattoo[]
+  quotes     Quote[]
+
+  @@index([studioId])
+}
+
+model ProjectTattoo {
+  id        String      @id @default(cuid())
+  projectId String
+  assetId   String
+  assetName String
+  sortOrder Int         @default(0)
+  faceIndex Int         @default(-1)
+  baryU     Float       @default(0)
+  baryV     Float       @default(0)
+  baryW     Float       @default(1)
+  widthCm   Float       @default(10)
+  heightCm  Float       @default(10)
+  rotation  Float       @default(0)
+  tilt      Float       @default(0)
+  opacity   Float       @default(1)
+  visible   Boolean     @default(true)
+  createdAt DateTime    @default(now())
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  asset     TattooAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+model PriceSettings {
+  id              String   @id @default(cuid())
+  studioId        String   @unique
+  hourlyRate      Float    @default(180)
+  minPrice        Float    @default(200)
+  complexityJson  String
+  styleJson       String
+  regionJson      String
+  updatedAt       DateTime @updatedAt
+  studio          Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+}
+
+model Quote {
+  id               String    @id @default(cuid())
+  studioId         String
+  projectId        String
+  clientId         String?
+  token            String    @unique
+  status           String    @default("DRAFT")
+  region           String    @default("")
+  dimensions       String    @default("")
+  style            String    @default("Fine line")
+  complexity       String    @default("media")
+  hours            Float     @default(2)
+  sessions         Int       @default(1)
+  hourlyRate       Float     @default(180)
+  minPrice         Float     @default(200)
+  complexityFactor Float     @default(1)
+  styleFactor      Float     @default(1)
+  regionFactor     Float     @default(1)
+  computedPrice    Float     @default(0)
+  finalPrice       Float     @default(0)
+  notes            String    @default("")
+  validUntil       String    @default("")
+  changeMessage    String?
+  snapshotJson     String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  sentAt           DateTime?
+  decidedAt        DateTime?
+  studio           Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  project          Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  client           Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  @@index([studioId])
+  @@index([projectId])
+}
+
+model OtpCode {
+  id        String    @id @default(cuid())
+  email     String
+  code      String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email])
+}

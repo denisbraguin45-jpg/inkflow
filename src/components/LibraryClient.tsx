@@ -1,0 +1,338 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+
+interface AssetItem {
+  id: string;
+  name: string;
+  category: string;
+  favorite: boolean;
+  width: number;
+  height: number;
+  usage: number;
+  createdAt: string;
+}
+
+const DEFAULT_CATEGORIES = ["Fine line", "Blackwork", "Realismo", "Minimalista", "Old school", "Aquarela", "Sem categoria"];
+const MAX_SIDE = 2048;
+const MAX_BYTES = 10 * 1024 * 1024;
+
+async function processImage(file: File): Promise<{ blob: Blob; width: number; height: number }> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Seu navegador não permitiu processar a imagem.");
+  ctx.drawImage(bitmap, 0, 0, width, height);
+
+  if (file.type === "image/jpeg") {
+    // Remoção simples de fundo branco por limiar de cor (JPG não tem transparência).
+    const img = ctx.getImageData(0, 0, width, height);
+    const data = img.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const min = Math.min(data[i], data[i + 1], data[i + 2]);
+      if (min >= 236) {
+        data[i + 3] = 0;
+      } else if (min > 205) {
+        data[i + 3] = Math.round(255 * ((236 - min) / 31));
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Falha ao converter a imagem."))), "image/png");
+  });
+  bitmap.close();
+  return { blob, width, height };
+}
+
+export default function LibraryClient({
+  assets,
+  used,
+  limit,
+}: {
+  assets: AssetItem[];
+  used: number;
+  limit: number;
+}) {
+  const router = useRouter();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState("Fine line");
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("Todos");
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const categories = useMemo(() => {
+    const set = new Set<string>(DEFAULT_CATEGORIES);
+    for (const a of assets) if (a.category) set.add(a.category);
+    return Array.from(set);
+  }, [assets]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return assets.filter((a) => {
+      const matchText = !q || a.name.toLowerCase().includes(q) || a.category.toLowerCase().includes(q);
+      const matchCat =
+        filter === "Todos" || (filter === "Favoritos" ? a.favorite : a.category === filter);
+      return matchText && matchCat;
+    });
+  }, [assets, search, filter]);
+
+  function pickFile(f: File | null) {
+    setError("");
+    setMessage("");
+    if (!f) {
+      setFile(null);
+      setPreview(null);
+      return;
+    }
+    if (!["image/png", "image/jpeg"].includes(f.type)) {
+      setError("Formato aceito: PNG ou JPG.");
+      return;
+    }
+    if (f.size > MAX_BYTES) {
+      setError("O arquivo passa de 10 MB.");
+      return;
+    }
+    setFile(f);
+    setPreview(URL.createObjectURL(f));
+    if (!name) setName(f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").slice(0, 60));
+  }
+
+  async function upload(e: React.FormEvent) {
+    e.preventDefault();
+    if (!file) {
+      setError("Selecione um arquivo PNG ou JPG.");
+      return;
+    }
+    setUploading(true);
+    setError("");
+    setMessage("");
+    try {
+      const { blob, width, height } = await processImage(file);
+      const form = new FormData();
+      form.append("file", new File([blob], "desenho.png", { type: "image/png" }));
+      form.append("name", name.trim() || "Desenho sem nome");
+      form.append("category", category || "Sem categoria");
+      form.append("width", String(width));
+      form.append("height", String(height));
+      const res = await fetch("/api/assets", { method: "POST", body: form });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Falha no upload.");
+      setMessage(
+        file.type === "image/jpeg"
+          ? "Desenho salvo. O fundo branco foi removido por limiar — confira as bordas."
+          : "Desenho salvo na biblioteca.",
+      );
+      setFile(null);
+      setPreview(null);
+      setName("");
+      if (fileRef.current) fileRef.current.value = "";
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha no upload.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function toggleFavorite(a: AssetItem) {
+    setBusyId(a.id);
+    try {
+      await fetch(`/api/assets/${a.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ favorite: !a.favorite }),
+      });
+      router.refresh();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function remove(a: AssetItem) {
+    if (!window.confirm(`Excluir "${a.name}" da biblioteca?`)) return;
+    setBusyId(a.id);
+    setError("");
+    setMessage("");
+    try {
+      const res = await fetch(`/api/assets/${a.id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Não foi possível excluir.");
+      setMessage("Desenho excluído.");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível excluir.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <form onSubmit={upload} className="card grid gap-4 p-5 lg:grid-cols-[220px_1fr]">
+        <label
+          htmlFor="asset-file"
+          className="flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-line2 bg-panel2/50 p-3 text-center transition hover:border-copper/50"
+        >
+          {preview ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={preview} alt="Pré-visualização do desenho" className="max-h-36 max-w-full object-contain" />
+          ) : (
+            <>
+              <span className="font-display text-2xl text-copper">+</span>
+              <span className="mt-1 text-sm text-cream">Enviar PNG ou JPG</span>
+              <span className="mt-1 text-xs text-muted">até 10 MB · maior lado em 2.048 px</span>
+            </>
+          )}
+          <input
+            ref={fileRef}
+            id="asset-file"
+            type="file"
+            accept="image/png,image/jpeg"
+            className="sr-only"
+            onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
+          />
+        </label>
+
+        <div className="grid content-start gap-3 sm:grid-cols-2">
+          <div className="sm:col-span-2 flex items-center justify-between">
+            <h2 className="font-display text-xl text-cream">Novo desenho</h2>
+            <span className="text-xs text-muted tabular-nums">
+              {used}/{limit} desenhos no plano
+            </span>
+          </div>
+          <div>
+            <label htmlFor="asset-name" className="label">
+              Nome
+            </label>
+            <input
+              id="asset-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="field"
+              placeholder="Ex.: Flor fine line"
+              maxLength={80}
+            />
+          </div>
+          <div>
+            <label htmlFor="asset-category" className="label">
+              Categoria
+            </label>
+            <select id="asset-category" value={category} onChange={(e) => setCategory(e.target.value)} className="field">
+              {categories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
+            <button type="submit" disabled={uploading || !file} className="btn-primary">
+              {uploading ? "Enviando..." : "Salvar na biblioteca"}
+            </button>
+            <p className="text-xs leading-relaxed text-muted">
+              PNG transparente é o formato ideal. Em JPG, o fundo branco é removido por limiar de cor.
+            </p>
+          </div>
+          {error && <p className="text-sm text-red-300 sm:col-span-2">{error}</p>}
+          {message && <p className="text-sm text-emerald-300 sm:col-span-2">{message}</p>}
+        </div>
+      </form>
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Buscar por nome ou categoria..."
+          className="field sm:max-w-xs"
+          aria-label="Buscar desenhos"
+        />
+        <div className="flex flex-wrap gap-1.5">
+          {["Todos", "Favoritos", ...categories.filter((c) => c !== "Sem categoria")].map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setFilter(c)}
+              className={`rounded-full border px-3 py-1 text-xs transition ${
+                filter === c
+                  ? "border-copper/60 bg-copper/15 text-copper"
+                  : "border-line bg-panel text-muted hover:text-cream"
+              }`}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="card px-6 py-14 text-center">
+          <p className="font-display text-xl text-cream">Nenhum desenho encontrado</p>
+          <p className="mt-2 text-sm text-muted">
+            {assets.length === 0 ? "Envie o primeiro PNG transparente acima." : "Ajuste a busca ou o filtro de categoria."}
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {filtered.map((a) => (
+            <div key={a.id} className="card group flex flex-col overflow-hidden">
+              <div className="relative flex aspect-square items-center justify-center bg-[repeating-conic-gradient(#221e1a_0%_25%,#1a1714_0%_50%)] bg-[length:20px_20px] p-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={`/api/assets/${a.id}/file`}
+                  alt={a.name}
+                  loading="lazy"
+                  className="max-h-full max-w-full object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.4)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => toggleFavorite(a)}
+                  disabled={busyId === a.id}
+                  aria-label={a.favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+                  className={`absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full border text-sm transition ${
+                    a.favorite
+                      ? "border-copper/60 bg-copper/20 text-copper"
+                      : "border-line bg-base/70 text-muted hover:text-copper"
+                  }`}
+                >
+                  {a.favorite ? "★" : "☆"}
+                </button>
+              </div>
+              <div className="flex flex-1 flex-col p-3">
+                <p className="truncate text-sm font-medium text-cream">{a.name}</p>
+                <p className="mt-0.5 text-[11px] text-muted">
+                  {a.category}
+                  {a.width && a.height ? ` · ${a.width}×${a.height}` : ""}
+                  {a.usage > 0 ? ` · em ${a.usage} ${a.usage === 1 ? "projeto" : "projetos"}` : ""}
+                </p>
+                <div className="mt-3 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => remove(a)}
+                    disabled={busyId === a.id}
+                    className="text-xs text-muted transition hover:text-red-300 disabled:opacity-50"
+                  >
+                    Excluir
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

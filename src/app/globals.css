@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+@theme {
+  --color-base: #0e0d0c;
+  --color-panel: #171513;
+  --color-panel2: #201d19;
+  --color-line: #2d2823;
+  --color-line2: #3d3630;
+  --color-cream: #f5efe6;
+  --color-muted: #a79d91;
+  --color-copper: #e0a35a;
+  --color-copper-dark: #b97a38;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html,
+body {
+  background: var(--color-base);
+  color: var(--color-cream);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(224, 163, 90, 0.3);
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-panel;
+  }
+  .field {
+    @apply w-full rounded-xl border border-line bg-panel2 px-3 py-2 text-sm text-cream placeholder:text-muted/60 outline-none transition focus:border-copper/70 focus:ring-2 focus:ring-copper/15;
+  }
+  .label {
+    @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted;
+  }
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-panel2 px-3.5 py-2 text-sm font-medium text-cream transition hover:border-line2 hover:bg-panel2/70 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-copper bg-copper px-4 py-2 text-sm font-semibold text-[#1a120a] transition hover:bg-[#eab069] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-muted transition hover:bg-panel2 hover:text-cream disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-danger {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm font-medium text-red-300 transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .pill {
+    @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium;
+  }
+  .input-range {
+    @apply h-1.5 w-full cursor-pointer appearance-none rounded-full bg-line2 accent-[#e0a35a];
+  }
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--color-copper);
+  border: 2px solid #171513;
+  box-shadow: 0 0 0 1px rgba(224, 163, 90, 0.4);
+}
+
+input[type="color"] {
+  color-scheme: dark;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--color-copper);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
