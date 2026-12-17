@@ -363,7 +363,15 @@ export default function EditorClient({
                   <button
                     key={g}
                     type="button"
-                    onClick={() => setBodyPatch({ gender: g })}
+                    onClick={() =>
+                      setBodyPatch({
+                        gender: g,
+                        preset: g === "male" ? "superman" : "modelo",
+                        mass: g === "male" ? 0.3 : 0.18,
+                        muscle: g === "male" ? 0.95 : 0.48,
+                        heightCm: g === "male" ? 182 : 172,
+                      })
+                    }
                     className={`rounded-lg px-3 py-1.5 text-sm transition ${
                       body.gender === g ? "bg-copper/20 font-medium text-copper" : "text-muted hover:text-cream"
                     }`}

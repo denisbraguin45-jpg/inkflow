@@ -227,15 +227,15 @@ export default function BodyViewer({
     });
 
     // Luz de estúdio claro: escultura de gesso com sombras suaves
-    scene.add(new THREE.HemisphereLight(0xfffaf3, 0x7d7165, 0.78));
-    const key = new THREE.DirectionalLight(0xfff3e4, 1.95);
-    key.position.set(1.9, 2.6, 2.1);
+    scene.add(new THREE.HemisphereLight(0xfffaf3, 0x7d7165, 0.72));
+    const key = new THREE.DirectionalLight(0xfff3e4, 2.05);
+    key.position.set(1.6, 2.8, 2.4);
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0xdde7ff, 0.45);
-    fill.position.set(-2.2, 1.2, 1.5);
+    const fill = new THREE.DirectionalLight(0xdde7ff, 0.4);
+    fill.position.set(-2.4, 1.4, 1.2);
     scene.add(fill);
-    const rim = new THREE.DirectionalLight(0xffffff, 1.15);
-    rim.position.set(-1.0, 2.3, -2.6);
+    const rim = new THREE.DirectionalLight(0xffffff, 1.35);
+    rim.position.set(-0.8, 2.4, -2.8);
     scene.add(rim);
 
     // Sombra de contato no piso
@@ -248,10 +248,15 @@ export default function BodyViewer({
     shadow.renderOrder = -1;
     scene.add(shadow);
 
-    const bodyMaterial = new THREE.MeshStandardMaterial({
+    const bodyMaterial = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(skinHex(initial.skinTone)),
-      roughness: 0.86,
+      roughness: 0.74,
       metalness: 0,
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.55,
+      sheen: 0.18,
+      sheenRoughness: 0.6,
+      sheenColor: new THREE.Color("#fff1e0"),
     });
     const bodyMesh = new THREE.Mesh(buildBodyGeometry(data, initial), bodyMaterial);
     bodyMesh.name = "body";

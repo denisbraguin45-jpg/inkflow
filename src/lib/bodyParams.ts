@@ -1,5 +1,5 @@
 export type Gender = "male" | "female";
-export type BodyPreset = "magro" | "atletico" | "plus" | "custom";
+export type BodyPreset = "magro" | "atletico" | "plus" | "superman" | "modelo" | "custom";
 
 export interface BodyParams {
   gender: Gender;
@@ -12,11 +12,11 @@ export interface BodyParams {
 
 export const DEFAULT_BODY: BodyParams = {
   gender: "female",
-  preset: "atletico",
-  mass: 0.35,
-  muscle: 0.5,
-  heightCm: 168,
-  skinTone: "porcelana",
+  preset: "modelo",
+  mass: 0.18,
+  muscle: 0.48,
+  heightCm: 172,
+  skinTone: "clara",
 };
 
 export const HEIGHT_RANGE = { min: 150, max: 200 };
@@ -37,6 +37,8 @@ export const BODY_PRESETS: Record<Exclude<BodyPreset, "custom">, { label: string
   magro: { label: "Magro", mass: 0.15, muscle: 0.25 },
   atletico: { label: "Atlético", mass: 0.35, muscle: 0.8 },
   plus: { label: "Plus", mass: 0.9, muscle: 0.3 },
+  superman: { label: "Superman", mass: 0.3, muscle: 0.95 },
+  modelo: { label: "Modelo", mass: 0.18, muscle: 0.48 },
 };
 
 export function clamp(v: number, min: number, max: number): number {
