@@ -74,15 +74,21 @@ orçamento → Regenerar/Revogar link* o tatuador cria uma nova versão ou inval
 
 ## Deploy (GitHub + Vercel)
 
-- Repositório: `https://github.com/denisbraguin45-jpg/inkflow` (branch `main`).
-- Na Vercel, o projeto usa o preset Next.js; `npm install` roda `prisma generate` e o build roda
-  `prisma generate && next build`. O engine do Prisma entra no bundle via
-  `outputFileTracingIncludes` em `next.config.ts`.
-- Variáveis de ambiente na Vercel: `DATABASE_URL` (Postgres/Neon), `AUTH_SECRET` (chave longa
-  aleatória), `INKFLOW_SHOW_DEV_CODE=1` (beta) e, opcionalmente, `APP_URL` com o domínio de
-  produção (sem ele o app usa `VERCEL_PROJECT_PRODUCTION_URL`).
-- Banco de produção: rodar `prisma db push` e `bun prisma/seed.ts` com o `DATABASE_URL` de
-  produção para criar as tabelas e os dados de demonstração (`/q/demo`, login `demo@inkflow.app`).
+- **Produção:** https://inkflow-chi-jade.vercel.app — link público de demonstração em
+  `/q/demo`; login demo `demo@inkflow.app` (o código OTP aparece na tela).
+- **Repositório:** `https://github.com/denisbraguin45-jpg/inkflow` (privado, branch `main`).
+- **Vercel:** projeto `inkflow` em `gmastrillos-projects`, com Neon (`inkflow-db`) criado pelo
+  Marketplace. `DATABASE_URL` (pooled) e `DATABASE_URL_UNPOOLED` vêm da integração Neon;
+  `AUTH_SECRET` e `INKFLOW_SHOW_DEV_CODE=1` foram adicionados nos ambientes Production, Preview e
+  Development. `APP_URL` é opcional (sem ele o app usa `VERCEL_PROJECT_PRODUCTION_URL`).
+- **Build:** `npm install` roda `prisma generate` e o build roda `prisma generate && next build`;
+  o engine do Prisma entra no bundle via `outputFileTracingIncludes` em `next.config.ts`.
+- **Deploy pela CLI:** `cd inkflow && vercel deploy --prod --yes`. O repositório GitHub ainda não
+  está conectado ao projeto Vercel (a conta Vercel não tem acesso ao GitHub
+  `denisbraguin45-jpg`); para deploy automático a cada push, conecte o repositório em
+  Vercel → Settings → Git.
+- **Banco de produção:** `prisma db push` e `bun prisma/seed.ts` com o `DATABASE_URL_UNPOOLED`
+  criam as tabelas e os dados de demonstração. Os uploads ficam na tabela `Upload` do Postgres.
 
 ## Rotas principais
 
