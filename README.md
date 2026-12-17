@@ -76,7 +76,7 @@ orçamento → Regenerar/Revogar link* o tatuador cria uma nova versão ou inval
 
 - **Produção:** https://inkflow-chi-jade.vercel.app — link público de demonstração em
   `/q/demo`; login demo `demo@inkflow.app` (o código OTP aparece na tela).
-- **Repositório:** `https://github.com/denisbraguin45-jpg/inkflow` (privado, branch `main`).
+- **Repositório:** `https://github.com/denisbraguin45-jpg/inkflow` (público, branch `main`).
 - **Vercel:** projeto `inkflow` em `gmastrillos-projects`, com Neon (`inkflow-db`) criado pelo
   Marketplace. `DATABASE_URL` (pooled) e `DATABASE_URL_UNPOOLED` vêm da integração Neon;
   `AUTH_SECRET` e `INKFLOW_SHOW_DEV_CODE=1` foram adicionados nos ambientes Production, Preview e
