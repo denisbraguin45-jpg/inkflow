@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.vercel
+.next
+node_modules
+.body-cache
+data
+prisma/inkflow.db*
+src/generated
+*.tsbuildinfo
