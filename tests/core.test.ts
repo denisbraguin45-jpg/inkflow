@@ -5,6 +5,7 @@ import { computePrice, DEFAULT_PRICE_SETTINGS, quoteFactors } from "@/lib/pricin
 import { priceQuote } from "@/lib/snapshotServer";
 import { normalizeBody } from "@/lib/bodyParams";
 import { computeMorph, parseBodyBin } from "@/lib/bodyMorph";
+import { applyOpenPose } from "@/lib/bodyStyle";
 import { resolveAnchorByRay } from "@/lib/bodyAnchor";
 
 function loadBodyData() {
@@ -94,12 +95,12 @@ describe("corpo 3D com morph targets", () => {
 
   it("âncora por triângulo + baricêntricas aponta para o ponto atingido pelo raio", () => {
     const body = normalizeBody({ gender: "female", mass: 0.35, muscle: 0.8, heightCm: 166 });
-    const anchor = resolveAnchorByRay(data, body, [0.4, 1.04, 2], [0, 0, -1]);
+    const anchor = resolveAnchorByRay(data, body, [0.5, 1.27, 2], [0, 0, -1]);
     expect(anchor.faceIndex).toBeGreaterThanOrEqual(0);
     expect(anchor.u + anchor.v + anchor.w).toBeCloseTo(1, 5);
     expect(anchor.point[2]).toBeGreaterThan(0.05);
 
-    const morphed = computeMorph(data, body).body;
+    const morphed = applyOpenPose(computeMorph(data, body).body, body.heightCm / 100);
     const idx = data.body.indices;
     const f = anchor.faceIndex;
     const [ia, ib, ic] = [idx[f * 3], idx[f * 3 + 1], idx[f * 3 + 2]];

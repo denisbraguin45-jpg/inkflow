@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { BodyParams } from "./bodyParams";
 import { computeMorph, type BodyData } from "./bodyMorph";
+import { applyOpenPose } from "./bodyStyle";
 import type { AnchorInput } from "./types";
 
 export interface ResolvedAnchor extends AnchorInput {
@@ -18,7 +19,8 @@ export function resolveAnchorByRay(
   origin: [number, number, number],
   dir: [number, number, number],
 ): ResolvedAnchor {
-  const { body: positions } = computeMorph(data, body);
+  const { body: morphed } = computeMorph(data, body);
+  const positions = applyOpenPose(morphed, body.heightCm / 100);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   geo.setIndex(new THREE.BufferAttribute(data.body.indices, 1));

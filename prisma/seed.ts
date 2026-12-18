@@ -139,8 +139,8 @@ async function main() {
     heightCm: 166,
     skinTone: "porcelana",
   });
-  const flowerAnchor = resolveAnchorByRay(bodyData, demoBody, [-0.4, 1.04, 2], [0, 0, -1]);
-  const starAnchor = resolveAnchorByRay(bodyData, demoBody, [-0.22, 1.31, 2], [0, 0, -1]);
+  const flowerAnchor = resolveAnchorByRay(bodyData, demoBody, [-0.51, 1.28, 2], [0, 0, -1]);
+  const starAnchor = resolveAnchorByRay(bodyData, demoBody, [-0.16, 1.36, 2], [0, 0, -1]);
 
   const project = await prisma.project.create({
     data: {

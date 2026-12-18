@@ -6,14 +6,14 @@ export interface RegionView {
 }
 
 /**
- * Alvos de câmera para o boneco em postura A (braços abertos na diagonal).
+ * Alvos de câmera para o boneco com os braços abertos (pose aberta).
  * Valores em metros para ~1,70 m; a câmera escala junto com a altura.
  */
 export const REGION_VIEWS: RegionView[] = [
-  { id: "bracos", label: "Braços", target: [0.26, 1.26, 0.02], offset: [0.32, 0.22, 1.15] },
-  { id: "antebracos", label: "Antebraços", target: [0.37, 1.06, 0.04], offset: [0.3, 0.16, 1.0] },
-  { id: "ombros", label: "Ombros", target: [0.18, 1.4, 0.02], offset: [0.28, 0.2, 1.1] },
-  { id: "maos", label: "Mãos", target: [0.45, 0.93, 0.06], offset: [0.28, 0.12, 0.95] },
+  { id: "bracos", label: "Braços", target: [0.36, 1.335, 0.02], offset: [0.3, 0.22, 1.15] },
+  { id: "antebracos", label: "Antebraços", target: [0.525, 1.31, 0.075], offset: [0.3, 0.16, 1.0] },
+  { id: "ombros", label: "Ombros", target: [0.17, 1.41, 0.02], offset: [0.28, 0.2, 1.1] },
+  { id: "maos", label: "Mãos", target: [0.71, 1.265, 0.26], offset: [0.28, 0.12, 0.95] },
   { id: "peito", label: "Peito", target: [0, 1.28, 0.05], offset: [0, 0.05, 1.55] },
   { id: "costas", label: "Costas", target: [0, 1.28, -0.04], offset: [0, 0.08, -1.6] },
   { id: "abdomen", label: "Abdômen", target: [0, 1.05, 0.05], offset: [0, 0.02, 1.45] },
@@ -39,9 +39,9 @@ export function defaultCamera(
 ): { target: [number, number, number]; position: [number, number, number] } {
   const h = heightCm / 100;
   const k = heightCm / 168;
-  // envergadura em A ≈ 0,61 × altura, com folga lateral
+  // envergadura com os braços abertos ≈ 0,93 × altura, com folga lateral
   const fitHeight = (h * 1.16) / (2 * TAN_HALF_FOV);
-  const fitWidth = (h * 0.66) / (2 * TAN_HALF_FOV * Math.max(0.25, aspect));
+  const fitWidth = (h * 1.0) / (2 * TAN_HALF_FOV * Math.max(0.25, aspect));
   const d = Math.max(fitHeight, fitWidth);
   return {
     target: [0, h * 0.5, 0.01 * k],

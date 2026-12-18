@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { BodyParams } from "@/lib/bodyParams";
 import { computeMorph, parseBodyBin, type BodyData } from "@/lib/bodyMorph";
+import { applyOpenPose, buildHairCap } from "@/lib/bodyStyle";
 
 let bodyDataPromise: Promise<BodyData> | null = null;
 
@@ -31,8 +32,19 @@ function toGeometry(positions: Float32Array, indices: Uint16Array): THREE.Buffer
   return geo;
 }
 
-/** Gera a geometria do corpo com gênero, massa, musculatura e altura aplicados. */
-export function buildBodyGeometry(data: BodyData, body: BodyParams): THREE.BufferGeometry {
+export interface BodyGeometries {
+  body: THREE.BufferGeometry;
+  hair: THREE.BufferGeometry;
+}
+
+/** Gera a geometria do corpo (morphs + pose aberta) e o cabelo padrão. */
+export function buildBodyGeometries(data: BodyData, body: BodyParams): BodyGeometries {
   const morphed = computeMorph(data, body);
-  return toGeometry(morphed.body, data.body.indices);
+  const heightMeters = body.heightCm / 100;
+  const posed = applyOpenPose(morphed.body, heightMeters);
+  const hair = buildHairCap(posed, data.body.indices, heightMeters, body.gender);
+  return {
+    body: toGeometry(posed, data.body.indices),
+    hair: toGeometry(hair.positions, hair.indices),
+  };
 }

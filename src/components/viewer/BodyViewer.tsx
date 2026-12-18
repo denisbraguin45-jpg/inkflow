@@ -8,7 +8,7 @@ import { skinHex, type BodyParams } from "@/lib/bodyParams";
 import type { BodyData } from "@/lib/bodyMorph";
 import { defaultCamera, REGION_SCALE_CM, REGION_VIEWS } from "@/lib/regions";
 import type { AnchorInput } from "@/lib/types";
-import { buildBodyGeometry, loadBodyData } from "./bodyMesh";
+import { buildBodyGeometries, loadBodyData } from "./bodyMesh";
 
 export interface ViewerApi {
   setRegion(id: string): void;
@@ -157,6 +157,8 @@ export default function BodyViewer({
     controls: OrbitControls;
     bodyMesh: THREE.Mesh;
     bodyMaterial: THREE.MeshStandardMaterial;
+    hairMesh: THREE.Mesh;
+    hairMaterial: THREE.MeshStandardMaterial;
     decalGroup: THREE.Group;
   } | null>(null);
   const tweenRef = useRef<{
@@ -258,9 +260,20 @@ export default function BodyViewer({
       sheenRoughness: 0.6,
       sheenColor: new THREE.Color("#fff1e0"),
     });
-    const bodyMesh = new THREE.Mesh(buildBodyGeometry(data, initial), bodyMaterial);
+    const initialGeometries = buildBodyGeometries(data, initial);
+    const bodyMesh = new THREE.Mesh(initialGeometries.body, bodyMaterial);
     bodyMesh.name = "body";
     scene.add(bodyMesh);
+
+    const hairMaterial = new THREE.MeshStandardMaterial({
+      color: new THREE.Color("#2f2219"),
+      roughness: 0.8,
+      metalness: 0,
+    });
+    const hairMesh = new THREE.Mesh(initialGeometries.hair, hairMaterial);
+    hairMesh.name = "hair";
+    hairMesh.raycast = () => {};
+    scene.add(hairMesh);
 
     const decalGroup = new THREE.Group();
     scene.add(decalGroup);
@@ -272,6 +285,8 @@ export default function BodyViewer({
       controls,
       bodyMesh,
       bodyMaterial,
+      hairMesh,
+      hairMaterial,
       decalGroup,
     };
 
@@ -389,6 +404,8 @@ export default function BodyViewer({
       controls.dispose();
       bodyMesh.geometry.dispose();
       bodyMaterial.dispose();
+      hairMesh.geometry.dispose();
+      hairMaterial.dispose();
       shadow.geometry.dispose();
       (shadow.material as THREE.MeshBasicMaterial).map?.dispose();
       (shadow.material as THREE.Material).dispose();
@@ -405,8 +422,11 @@ export default function BodyViewer({
     const refs = sceneRefs.current;
     if (!refs || !data) return;
     const timer = window.setTimeout(() => {
+      const next = buildBodyGeometries(data, bodyRef.current);
       refs.bodyMesh.geometry.dispose();
-      refs.bodyMesh.geometry = buildBodyGeometry(data, bodyRef.current);
+      refs.bodyMesh.geometry = next.body;
+      refs.hairMesh.geometry.dispose();
+      refs.hairMesh.geometry = next.hair;
     }, 60);
     return () => window.clearTimeout(timer);
   }, [bodyKey, data]);
