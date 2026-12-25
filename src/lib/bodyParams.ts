@@ -15,7 +15,7 @@ export const DEFAULT_BODY: BodyParams = {
   preset: "modelo",
   mass: 0.18,
   muscle: 0.48,
-  heightCm: 172,
+  heightCm: 165,
   skinTone: "clara",
 };
 

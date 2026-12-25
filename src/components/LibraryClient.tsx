@@ -56,10 +56,12 @@ export default function LibraryClient({
   assets,
   used,
   limit,
+  readOnly = false,
 }: {
   assets: AssetItem[];
   used: number;
   limit: number;
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -240,7 +242,7 @@ export default function LibraryClient({
             </select>
           </div>
           <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
-            <button type="submit" disabled={uploading || !file} className="btn-primary">
+            <button type="submit" disabled={uploading || !file || readOnly} className="btn-primary">
               {uploading ? "Enviando..." : "Salvar na biblioteca"}
             </button>
             <p className="text-xs leading-relaxed text-muted">
@@ -289,18 +291,18 @@ export default function LibraryClient({
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {filtered.map((a) => (
             <div key={a.id} className="card group flex flex-col overflow-hidden">
-              <div className="relative flex aspect-square items-center justify-center bg-[repeating-conic-gradient(#221e1a_0%_25%,#1a1714_0%_50%)] bg-[length:20px_20px] p-4">
+              <div className="relative flex aspect-square items-center justify-center bg-[repeating-conic-gradient(#efe8de_0%_25%,#f8f4ee_0%_50%)] bg-[length:20px_20px] p-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={`/api/assets/${a.id}/file`}
                   alt={a.name}
                   loading="lazy"
-                  className="max-h-full max-w-full object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.4)]"
+                  className="max-h-full max-w-full object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.15)]"
                 />
                 <button
                   type="button"
                   onClick={() => toggleFavorite(a)}
-                  disabled={busyId === a.id}
+                  disabled={busyId === a.id || readOnly}
                   aria-label={a.favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
                   className={`absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full border text-sm transition ${
                     a.favorite
@@ -319,14 +321,16 @@ export default function LibraryClient({
                   {a.usage > 0 ? ` · em ${a.usage} ${a.usage === 1 ? "projeto" : "projetos"}` : ""}
                 </p>
                 <div className="mt-3 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => remove(a)}
-                    disabled={busyId === a.id}
-                    className="text-xs text-muted transition hover:text-red-300 disabled:opacity-50"
-                  >
-                    Excluir
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => remove(a)}
+                      disabled={busyId === a.id}
+                      className="text-xs text-muted transition hover:text-red-300 disabled:opacity-50"
+                    >
+                      Excluir
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

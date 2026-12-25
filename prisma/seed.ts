@@ -7,6 +7,7 @@ import { normalizeBody } from "../src/lib/bodyParams";
 import { saveUpload } from "../src/lib/storage";
 import { buildQuoteSnapshot, priceQuote, normalizeQuoteFields } from "../src/lib/snapshotServer";
 import { DEFAULT_PRICE_SETTINGS } from "../src/lib/pricing";
+import { DEMO_VALID_UNTIL } from "../src/lib/demo";
 
 const prisma = new PrismaClient();
 const DEMO_EMAIL = "demo@inkflow.app";
@@ -63,9 +64,20 @@ async function main() {
     await prisma.studio.delete({ where: { id: m.studioId } }).catch(() => undefined);
   }
   await prisma.upload.deleteMany({}).catch(() => undefined);
-  const user =
-    existingUser ??
-    (await prisma.user.create({ data: { email: DEMO_EMAIL, name: "Tatuador Demo" } }));
+  const user = existingUser
+    ? await prisma.user.update({
+        where: { email: DEMO_EMAIL },
+        data: { accessStatus: "approved", role: "user", emailVerifiedAt: existingUser.emailVerifiedAt ?? new Date() },
+      })
+    : await prisma.user.create({
+        data: {
+          email: DEMO_EMAIL,
+          name: "Tatuador Demo",
+          accessStatus: "approved",
+          role: "user",
+          emailVerifiedAt: new Date(),
+        },
+      });
 
   const priceSettings = {
     hourlyRate: DEFAULT_PRICE_SETTINGS.hourlyRate,
@@ -216,7 +228,7 @@ async function main() {
     sessions: 2,
     notes:
       "Flor fine line no antebraço direito e estrela minimalista no ombro direito. Valor inclui o desenho e as duas sessões. Sinal de 30% para reservar o horário.",
-    validUntil: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+    validUntil: DEMO_VALID_UNTIL,
     finalPrice: null,
   });
   const priced = priceQuote(DEFAULT_PRICE_SETTINGS, fields);
@@ -266,7 +278,7 @@ async function main() {
   });
 
   console.log("Seed INKFLOW concluído.");
-  console.log(`Login demo: ${DEMO_EMAIL} (código aparece na tela de login em desenvolvimento)`);
+  console.log(`Login demo: use o botão “Entrar no estúdio de demonstração” na tela de login (${DEMO_EMAIL}).`);
   console.log("Link público de demonstração: /q/demo");
   console.log(`Preço demo: R$ ${priced.finalPrice}`);
 }

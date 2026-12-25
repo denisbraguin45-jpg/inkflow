@@ -1,70 +1,49 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 export default function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [devCode, setDevCode] = useState<string | null>(null);
-  const [step, setStep] = useState<"email" | "code">("email");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  async function verify(targetEmail: string, targetCode: string) {
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/auth/verify", {
+      const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: targetEmail, code: targetCode }),
+        body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Não foi possível entrar.");
-      router.replace("/dashboard");
+      router.replace(data.redirect || "/app");
       router.refresh();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível entrar.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível entrar.");
       setLoading(false);
     }
   }
 
-  async function requestCode(targetEmail: string) {
+  async function enterDemo() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/auth/request", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: targetEmail }),
-      });
+      const res = await fetch("/api/auth/demo", { method: "POST" });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Não foi possível enviar o código.");
-      if (data.devCode) {
-        // Em desenvolvimento o código aparece na tela e a entrada é automática.
-        setDevCode(data.devCode);
-        setCode(data.devCode);
-        await verify(targetEmail, data.devCode);
-      } else {
-        setStep("code");
-        setLoading(false);
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível enviar o código.");
+      if (!res.ok) throw new Error(data.error || "Não foi possível abrir a demonstração.");
+      router.replace("/app");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível abrir a demonstração.");
       setLoading(false);
     }
-  }
-
-  function submitEmail(e: React.FormEvent) {
-    e.preventDefault();
-    requestCode(email.trim().toLowerCase());
-  }
-
-  function submitCode(e: React.FormEvent) {
-    e.preventDefault();
-    verify(email.trim().toLowerCase(), code.trim());
   }
 
   return (
@@ -79,10 +58,10 @@ export default function LoginForm() {
           }}
         />
         <div className="relative">
-          <span className="inline-flex items-center gap-2.5 text-sm font-semibold tracking-[0.32em] text-cream">
+          <Link href="/" className="inline-flex items-center gap-2.5 text-sm font-semibold tracking-[0.32em] text-cream">
             <span className="inline-block h-2 w-2 rounded-full bg-copper" />
             INKFLOW
-          </span>
+          </Link>
         </div>
         <div className="relative max-w-lg">
           <p className="mb-5 text-[11px] font-semibold uppercase tracking-[0.24em] text-copper">
@@ -91,7 +70,7 @@ export default function LoginForm() {
           <h1 className="font-display text-5xl leading-[1.05] text-cream xl:text-6xl">
             A tatuagem antes da agulha encostar.
           </h1>
-          <p className="mt-6 text-base leading-relaxed text-muted">
+          <p className="mt-6 text-[16px] leading-relaxed text-muted">
             Importe o desenho, veja como ele fica no corpo em 3D, ajuste em centímetros e envie um
             link onde o cliente gira o corpo e aprova o orçamento.
           </p>
@@ -115,78 +94,56 @@ export default function LoginForm() {
       <section className="flex items-center justify-center px-6 py-14">
         <div className="w-full max-w-sm">
           <div className="mb-8 lg:hidden">
-            <span className="inline-flex items-center gap-2.5 text-sm font-semibold tracking-[0.32em] text-cream">
+            <Link href="/" className="inline-flex items-center gap-2.5 text-sm font-semibold tracking-[0.32em] text-cream">
               <span className="inline-block h-2 w-2 rounded-full bg-copper" />
               INKFLOW
-            </span>
+            </Link>
           </div>
-          <h2 className="font-display text-3xl text-cream">Entrar no estúdio</h2>
+          <h2 className="font-display text-3xl text-cream">Entrar no InkFlow</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            Sem senha. Informe seu e-mail e receba um código de acesso de 6 dígitos. No primeiro
-            acesso, seu estúdio é criado automaticamente.
+            Acesse com o e-mail e a senha da sua conta aprovada.
           </p>
 
-          {step === "email" ? (
-            <form onSubmit={submitEmail} className="mt-8 space-y-4">
-              <div>
-                <label htmlFor="email" className="label">
-                  E-mail
+          <form onSubmit={submit} className="mt-8 space-y-4" noValidate>
+            <div>
+              <label htmlFor="email" className="label">
+                E-mail
+              </label>
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="voce@estudio.com"
+                className="field"
+              />
+            </div>
+            <div>
+              <div className="flex items-center justify-between">
+                <label htmlFor="password" className="label">
+                  Senha
                 </label>
-                <input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="voce@estudio.com"
-                  className="field"
-                />
+                <Link href="/recuperar-senha" className="mb-1.5 text-xs text-copper hover:underline">
+                  Esqueci a senha
+                </Link>
               </div>
-              <button type="submit" disabled={loading} className="btn-primary w-full">
-                {loading ? "Enviando..." : "Receber código de acesso"}
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={submitCode} className="mt-8 space-y-4">
-              <div>
-                <label htmlFor="code" className="label">
-                  Código enviado para {email}
-                </label>
-                <input
-                  id="code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  required
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                  placeholder="000000"
-                  className="field text-center text-2xl tracking-[0.4em]"
-                />
-                {devCode && (
-                  <p className="mt-2 text-xs text-copper">
-                    Ambiente de desenvolvimento: use o código {devCode}.
-                  </p>
-                )}
-              </div>
-              <button type="submit" disabled={loading} className="btn-primary w-full">
-                {loading ? "Entrando..." : "Entrar"}
-              </button>
-              <button
-                type="button"
-                className="btn-ghost w-full"
-                onClick={() => {
-                  setStep("email");
-                  setCode("");
-                  setDevCode(null);
-                  setError("");
-                }}
-              >
-                Usar outro e-mail
-              </button>
-            </form>
-          )}
+              <input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Sua senha"
+                className="field"
+              />
+            </div>
+            <button type="submit" disabled={loading} className="btn-primary w-full">
+              {loading ? "Entrando..." : "Entrar"}
+            </button>
+          </form>
 
           {error && (
             <p className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
@@ -194,26 +151,25 @@ export default function LoginForm() {
             </p>
           )}
 
+          <p className="mt-5 text-center text-sm text-muted">
+            Ainda não tem acesso?{" "}
+            <Link href="/solicitar-acesso" className="text-copper hover:underline">
+              Solicitar acesso
+            </Link>
+          </p>
+
           <div className="my-7 flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-muted">
             <span className="h-px flex-1 bg-line" />
             ou
             <span className="h-px flex-1 bg-line" />
           </div>
 
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => {
-              setEmail("demo@inkflow.app");
-              requestCode("demo@inkflow.app");
-            }}
-            className="btn w-full"
-          >
+          <button type="button" disabled={loading} onClick={enterDemo} className="btn w-full">
             Entrar no estúdio de demonstração
           </button>
-          <p className="mt-6 text-center text-xs leading-relaxed text-muted">
-            No beta local o código aparece aqui em desenvolvimento. Em produção, conecte o
-            Supabase Auth (magic link/OTP) ou um provedor de e-mail.
+          <p className="mt-3 text-center text-xs leading-relaxed text-muted">
+            A demonstração é somente leitura: você pode explorar o editor, a biblioteca e a proposta
+            de exemplo sem alterar dados.
           </p>
         </div>
       </section>

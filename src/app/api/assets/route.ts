@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getStudioContext } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { DEMO_READONLY_MESSAGE, isDemoEmail } from "@/lib/demo";
 import { MAX_UPLOAD_BYTES, planFor } from "@/lib/plans";
 import { saveUpload } from "@/lib/storage";
 
@@ -9,6 +10,9 @@ const ALLOWED = new Set(["image/png", "image/jpeg", "image/webp"]);
 export async function POST(req: Request) {
   const ctx = await getStudioContext();
   if (!ctx) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  if (isDemoEmail(ctx.user.email)) {
+    return NextResponse.json({ error: DEMO_READONLY_MESSAGE }, { status: 403 });
+  }
   const studioId = ctx.studio.id;
 
   const count = await prisma.tattooAsset.count({ where: { studioId } });

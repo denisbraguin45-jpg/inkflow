@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function ClientForm() {
+export default function ClientForm({ readOnly = false }: { readOnly?: boolean }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
@@ -74,8 +74,8 @@ export default function ClientForm() {
       </div>
       {error && <p className="text-sm text-red-300">{error}</p>}
       {message && <p className="text-sm text-emerald-300">{message}</p>}
-      <button type="submit" disabled={loading} className="btn-primary w-full">
-        {loading ? "Salvando..." : "Cadastrar cliente"}
+      <button type="submit" disabled={loading || readOnly} className="btn-primary w-full">
+        {loading ? "Salvando..." : readOnly ? "Somente leitura na demonstração" : "Cadastrar cliente"}
       </button>
     </form>
   );

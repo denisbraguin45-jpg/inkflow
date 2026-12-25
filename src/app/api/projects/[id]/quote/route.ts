@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getStudioContext } from "@/lib/auth";
 import { appBaseUrl } from "@/lib/baseUrl";
 import { prisma } from "@/lib/db";
+import { DEMO_READONLY_MESSAGE, isDemoEmail } from "@/lib/demo";
 import { COMPLEXITY_LABELS, settingsFromRow } from "@/lib/pricing";
 import {
   buildQuoteSnapshot,
@@ -15,6 +16,9 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function POST(req: NextRequest, { params }: Ctx) {
   const ctx = await getStudioContext();
   if (!ctx) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  if (isDemoEmail(ctx.user.email)) {
+    return NextResponse.json({ error: DEMO_READONLY_MESSAGE }, { status: 403 });
+  }
   const { id } = await params;
   const studioId = ctx.studio.id;
 

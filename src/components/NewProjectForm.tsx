@@ -3,7 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function NewProjectForm({ clients }: { clients: { id: string; name: string }[] }) {
+export default function NewProjectForm({
+  clients,
+  readOnly = false,
+}: {
+  clients: { id: string; name: string }[];
+  readOnly?: boolean;
+}) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [clientId, setClientId] = useState("");
@@ -22,7 +28,7 @@ export default function NewProjectForm({ clients }: { clients: { id: string; nam
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Não foi possível criar o projeto.");
-      router.push(`/projects/${data.id}`);
+      router.push(`/app/projects/${data.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível criar o projeto.");
       setLoading(false);
@@ -57,8 +63,8 @@ export default function NewProjectForm({ clients }: { clients: { id: string; nam
           ))}
         </select>
       </div>
-      <button type="submit" disabled={loading} className="btn-primary sm:mb-[1px]">
-        {loading ? "Criando..." : "Criar projeto"}
+      <button type="submit" disabled={loading || readOnly} className="btn-primary sm:mb-[1px]">
+        {loading ? "Criando..." : readOnly ? "Somente leitura na demonstração" : "Criar projeto"}
       </button>
       {error && <p className="text-sm text-red-300 sm:col-span-3">{error}</p>}
     </form>

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { BodyParams } from "@/lib/bodyParams";
 import { computeMorph, parseBodyBin, type BodyData } from "@/lib/bodyMorph";
-import { applyOpenPose, buildHairCap } from "@/lib/bodyStyle";
+import { applyOpenPose, fitProxy } from "@/lib/bodyStyle";
 
 let bodyDataPromise: Promise<BodyData> | null = null;
 
@@ -22,9 +22,14 @@ export function loadBodyData(): Promise<BodyData> {
   return bodyDataPromise;
 }
 
-function toGeometry(positions: Float32Array, indices: Uint16Array): THREE.BufferGeometry {
+function toGeometry(
+  positions: Float32Array,
+  indices: Uint16Array,
+  uvs?: Float32Array,
+): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  if (uvs) geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
   geo.computeVertexNormals();
   geo.computeBoundingBox();
@@ -32,19 +37,37 @@ function toGeometry(positions: Float32Array, indices: Uint16Array): THREE.Buffer
   return geo;
 }
 
+export interface EyeGeometryData {
+  positions: Float32Array;
+  uvs: Float32Array;
+  indices: Uint16Array;
+}
+
+export interface PatchData {
+  positions: Float32Array;
+  indices: Uint16Array;
+}
+
 export interface BodyGeometries {
   body: THREE.BufferGeometry;
   hair: THREE.BufferGeometry;
+  eyes: EyeGeometryData | null;
 }
 
-/** Gera a geometria do corpo (morphs + pose aberta) e o cabelo padrão. */
+/**
+ * Gera a geometria do corpo (morphs + pose de estúdio, com UV), o cabelo e os
+ * olhos (proxies MakeHuman encaixados na malha).
+ */
 export function buildBodyGeometries(data: BodyData, body: BodyParams): BodyGeometries {
-  const morphed = computeMorph(data, body);
+  const { body: morphed, base } = computeMorph(data, body);
   const heightMeters = body.heightCm / 100;
-  const posed = applyOpenPose(morphed.body, heightMeters);
-  const hair = buildHairCap(posed, data.body.indices, heightMeters, body.gender);
+  const posed = applyOpenPose(morphed, heightMeters);
+  const hair = fitProxy(data.hair[body.gender], base);
+  const eyes = fitProxy(data.eye, base);
+  const bodyGeo = toGeometry(posed, data.body.indices, data.body.uv);
   return {
-    body: toGeometry(posed, data.body.indices),
-    hair: toGeometry(hair.positions, hair.indices),
+    body: bodyGeo,
+    hair: toGeometry(hair.positions, hair.indices, hair.uvs),
+    eyes: { positions: eyes.positions, uvs: eyes.uvs, indices: eyes.indices },
   };
 }

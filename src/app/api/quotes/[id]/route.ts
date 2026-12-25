@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getStudioContext } from "@/lib/auth";
 import { appBaseUrl } from "@/lib/baseUrl";
 import { prisma } from "@/lib/db";
+import { DEMO_QUOTE_TOKEN, DEMO_READONLY_MESSAGE, isDemoEmail } from "@/lib/demo";
 import { COMPLEXITY_LABELS } from "@/lib/pricing";
 import { buildQuoteSnapshot, newQuoteToken } from "@/lib/snapshotServer";
 
@@ -10,6 +11,9 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function POST(req: NextRequest, { params }: Ctx) {
   const ctx = await getStudioContext();
   if (!ctx) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  if (isDemoEmail(ctx.user.email)) {
+    return NextResponse.json({ error: DEMO_READONLY_MESSAGE }, { status: 403 });
+  }
   const { id } = await params;
   const studioId = ctx.studio.id;
 
@@ -18,6 +22,12 @@ export async function POST(req: NextRequest, { params }: Ctx) {
 
   const quote = await prisma.quote.findFirst({ where: { id, studioId } });
   if (!quote) return NextResponse.json({ error: "Orçamento não encontrado." }, { status: 404 });
+  if (quote.token === DEMO_QUOTE_TOKEN) {
+    return NextResponse.json(
+      { error: "O link de demonstração não pode ser alterado nem revogado." },
+      { status: 403 },
+    );
+  }
 
   if (action === "revoke") {
     await prisma.quote.update({ where: { id: quote.id }, data: { status: "REVOKED" } });
@@ -70,6 +80,9 @@ export async function POST(req: NextRequest, { params }: Ctx) {
 export async function DELETE(_req: Request, { params }: Ctx) {
   const ctx = await getStudioContext();
   if (!ctx) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  if (isDemoEmail(ctx.user.email)) {
+    return NextResponse.json({ error: DEMO_READONLY_MESSAGE }, { status: 403 });
+  }
   const { id } = await params;
   const deleted = await prisma.quote.deleteMany({ where: { id, studioId: ctx.studio.id } });
   if (deleted.count === 0) return NextResponse.json({ error: "Orçamento não encontrado." }, { status: 404 });

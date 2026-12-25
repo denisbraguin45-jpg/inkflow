@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import BodyViewer, { type ViewerApi } from "@/components/viewer/BodyViewer";
+import BodyViewer, { type TattooFocus, type ViewerApi } from "@/components/viewer/BodyViewer";
 import { brl, formatCm, whatsappLink } from "@/lib/format";
 import type { QuoteSnapshot } from "@/lib/types";
 
@@ -17,11 +17,13 @@ export default function ClientProposal({
   token,
   initialStatus,
   initialMessage,
+  demo = false,
 }: {
   snapshot: QuoteSnapshot;
   token: string;
   initialStatus: string;
   initialMessage: string;
+  demo?: boolean;
 }) {
   const apiRef = useRef<ViewerApi | null>(null);
   const [status, setStatus] = useState(initialStatus);
@@ -38,6 +40,7 @@ export default function ClientProposal({
     () =>
       snapshot.tattoos.map((t) => ({
         id: t.id,
+        assetName: t.assetName,
         assetUrl: t.assetUrl,
         faceIndex: t.faceIndex,
         baryU: t.baryU,
@@ -52,6 +55,26 @@ export default function ClientProposal({
       })),
     [snapshot.tattoos],
   );
+
+  const focusList = useMemo(
+    () =>
+      tattoosForViewer
+        .filter((t) => t.visible)
+        .map((t) => ({
+          id: t.id,
+          name: t.assetName,
+          focus: {
+            faceIndex: t.faceIndex,
+            baryU: t.baryU,
+            baryV: t.baryV,
+            baryW: t.baryW,
+            widthCm: t.widthCm,
+            heightCm: t.heightCm,
+          } satisfies TattooFocus,
+        })),
+    [tattoosForViewer],
+  );
+  const initialFocus: TattooFocus | null = focusList[0]?.focus ?? null;
 
   const waHref = snapshot.studio.whatsapp
     ? whatsappLink(
@@ -108,18 +131,36 @@ export default function ClientProposal({
               </div>
             </div>
             <div className="relative h-[52vh] min-h-[360px] bg-[#e9e4dd] sm:h-[58vh] lg:h-[64vh]">
-              <BodyViewer body={snapshot.body} tattoos={tattoosForViewer} apiRef={apiRef} className="h-full w-full" />
-              <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-line bg-base/75 px-3 py-1.5 text-[11px] text-muted backdrop-blur">
+              <BodyViewer
+                body={snapshot.body}
+                tattoos={tattoosForViewer}
+                apiRef={apiRef}
+                initialFocus={initialFocus}
+                className="h-full w-full"
+              />
+              <div className="pointer-events-none absolute left-3 right-3 top-3 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => apiRef.current?.resetCamera()}
+                  className="pointer-events-auto rounded-full border border-copper/50 bg-base/85 px-3 py-1.5 text-xs font-medium text-copper backdrop-blur transition hover:bg-base"
+                >
+                  Corpo inteiro
+                </button>
+                {focusList.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => apiRef.current?.focusTattoo(item.focus)}
+                    className="pointer-events-auto max-w-48 truncate rounded-full border border-line bg-base/85 px-3 py-1.5 text-xs text-cream backdrop-blur transition hover:border-copper/50"
+                  >
+                    {item.name}
+                  </button>
+                ))}
+              </div>
+              <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-line bg-base/75 px-3 py-1.5 text-[11px] text-muted backdrop-blur">
                 Simulação em 3D · {snapshot.body.gender === "male" ? "corpo masculino" : "corpo feminino"} ·{" "}
                 {Math.round(snapshot.body.heightCm)} cm
               </div>
-              <button
-                type="button"
-                onClick={() => apiRef.current?.resetCamera()}
-                className="absolute bottom-3 right-3 rounded-full border border-line bg-base/85 px-3 py-1.5 text-xs text-cream backdrop-blur transition hover:border-copper/50"
-              >
-                Centralizar
-              </button>
             </div>
           </div>
         </section>
@@ -172,7 +213,20 @@ export default function ClientProposal({
           </div>
 
           <div className="card p-5 sm:p-6">
-            {status === "REVOKED" ? (
+            {demo ? (
+              <div className="rounded-xl border border-copper/30 bg-copper/10 px-4 py-3.5">
+                <p className="font-medium text-copper">Esta é uma proposta de demonstração.</p>
+                <p className="mt-1 text-sm leading-relaxed text-muted">
+                  O link é só para conhecer o simulador: aprovar ou pedir alteração aqui não envia nada.
+                  Para receber uma proposta de verdade, fale com o estúdio.
+                </p>
+                {waHref && (
+                  <a href={waHref} target="_blank" rel="noreferrer" className="btn-primary mt-3 w-full">
+                    Falar no WhatsApp
+                  </a>
+                )}
+              </div>
+            ) : status === "REVOKED" ? (
               <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
                 Este link não está mais disponível. Peça um novo link ao seu tatuador.
               </div>
@@ -249,7 +303,7 @@ export default function ClientProposal({
               </>
             )}
 
-            {showChange && status !== "REVOKED" && (
+            {showChange && !demo && status !== "REVOKED" && (
               <form
                 className="mt-4 space-y-2.5 border-t border-line pt-4"
                 onSubmit={(e) => {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getStudioContext } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { DEMO_READONLY_MESSAGE, isDemoEmail } from "@/lib/demo";
 import { deleteUpload } from "@/lib/storage";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -8,6 +9,9 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function PATCH(req: Request, { params }: Ctx) {
   const ctx = await getStudioContext();
   if (!ctx) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  if (isDemoEmail(ctx.user.email)) {
+    return NextResponse.json({ error: DEMO_READONLY_MESSAGE }, { status: 403 });
+  }
   const { id } = await params;
   const asset = await prisma.tattooAsset.findFirst({ where: { id, studioId: ctx.studio.id } });
   if (!asset) return NextResponse.json({ error: "Desenho não encontrado." }, { status: 404 });
@@ -24,6 +28,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
 export async function DELETE(_req: Request, { params }: Ctx) {
   const ctx = await getStudioContext();
   if (!ctx) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  if (isDemoEmail(ctx.user.email)) {
+    return NextResponse.json({ error: DEMO_READONLY_MESSAGE }, { status: 403 });
+  }
   const { id } = await params;
   const asset = await prisma.tattooAsset.findFirst({ where: { id, studioId: ctx.studio.id } });
   if (!asset) return NextResponse.json({ error: "Desenho não encontrado." }, { status: 404 });

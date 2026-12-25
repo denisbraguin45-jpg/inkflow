@@ -4,15 +4,25 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { DecalGeometry } from "three/examples/jsm/geometries/DecalGeometry.js";
-import { skinHex, type BodyParams } from "@/lib/bodyParams";
+import type { BodyParams } from "@/lib/bodyParams";
 import type { BodyData } from "@/lib/bodyMorph";
 import { defaultCamera, REGION_SCALE_CM, REGION_VIEWS } from "@/lib/regions";
 import type { AnchorInput } from "@/lib/types";
-import { buildBodyGeometries, loadBodyData } from "./bodyMesh";
+import { buildBodyGeometries, loadBodyData, type EyeGeometryData } from "./bodyMesh";
+
+export interface TattooFocus {
+  faceIndex: number;
+  baryU: number;
+  baryV: number;
+  baryW: number;
+  widthCm: number;
+  heightCm: number;
+}
 
 export interface ViewerApi {
   setRegion(id: string): void;
   resetCamera(): void;
+  focusTattoo(t: TattooFocus): void;
   exportPng(): string | null;
 }
 
@@ -38,6 +48,8 @@ interface Props {
   selectedId?: string | null;
   onBodyClick?: (anchor: AnchorInput) => void;
   apiRef?: { current: ViewerApi | null };
+  /** Abre a câmera já perto de uma tatuagem (usado na proposta do cliente). */
+  initialFocus?: TattooFocus | null;
   className?: string;
 }
 
@@ -87,6 +99,37 @@ function makeShadowTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(c);
 }
 
+/** Fundo de estúdio: parede clara em gradiente radial, como numa foto de catálogo. */
+function makeBackdropTexture(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext("2d")!;
+  const g = ctx.createRadialGradient(256, 190, 20, 256, 256, 400);
+  g.addColorStop(0, "#f6f1ea");
+  g.addColorStop(0.5, "#ebe4d9");
+  g.addColorStop(1, "#d8cfc2");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 512);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function emptyGeometry(): THREE.BufferGeometry {
+  return new THREE.BufferGeometry();
+}
+
+function eyeGeometry(e: EyeGeometryData | null): THREE.BufferGeometry {
+  if (!e) return emptyGeometry();
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(e.positions, 3));
+  geo.setAttribute("uv", new THREE.BufferAttribute(e.uvs, 2));
+  geo.setIndex(new THREE.BufferAttribute(e.indices, 1));
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function decalSignature(tattoos: ViewerTattoo[], selectedId: string | null | undefined): string {
   return (
     (selectedId ?? "") +
@@ -125,6 +168,20 @@ function anchorOnGeometry(
   return { position, normal };
 }
 
+/** Câmera de close em uma tatuagem: alvo no ponto da âncora, olhando pela normal. */
+function tattooView(
+  geo: THREE.BufferGeometry,
+  t: TattooFocus,
+): { target: THREE.Vector3; position: THREE.Vector3 } | null {
+  const anchor = anchorOnGeometry(geo, t);
+  if (!anchor) return null;
+  const size = Math.max(0.04, Math.max(t.widthCm, t.heightCm) / 100);
+  const dist = Math.max(0.34, size * 3.4 + 0.2);
+  const position = anchor.position.clone().addScaledVector(anchor.normal, dist);
+  position.y += dist * 0.05;
+  return { target: anchor.position.clone(), position };
+}
+
 export default function BodyViewer({
   body,
   tattoos,
@@ -132,9 +189,12 @@ export default function BodyViewer({
   selectedId = null,
   onBodyClick,
   apiRef,
+  initialFocus = null,
   className,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const initialFocusRef = useRef(initialFocus);
+  initialFocusRef.current = initialFocus;
 
   const [data, setData] = useState<BodyData | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -156,9 +216,12 @@ export default function BodyViewer({
     camera: THREE.PerspectiveCamera;
     controls: OrbitControls;
     bodyMesh: THREE.Mesh;
-    bodyMaterial: THREE.MeshStandardMaterial;
+    bodyMaterial: THREE.MeshPhysicalMaterial;
     hairMesh: THREE.Mesh;
     hairMaterial: THREE.MeshStandardMaterial;
+    eyeMesh: THREE.Mesh;
+    eyeMaterial: THREE.MeshStandardMaterial;
+    floor: THREE.Mesh;
     decalGroup: THREE.Group;
   } | null>(null);
   const tweenRef = useRef<{
@@ -207,12 +270,13 @@ export default function BodyViewer({
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(STAGE_BG);
-    scene.fog = new THREE.Fog(STAGE_BG, 2.4, 6.5);
+    const backdrop = makeBackdropTexture();
+    scene.background = backdrop;
+    scene.fog = new THREE.Fog("#e6dfd4", 2.8, 7.5);
 
     const initial = bodyRef.current;
     const initialAspect = (container.clientWidth || 640) / (container.clientHeight || 560);
-    const cam = defaultCamera(initial.heightCm, initialAspect);
+    const cam = defaultCamera(initialAspect);
     const camera = new THREE.PerspectiveCamera(34, initialAspect, 0.02, 80);
     camera.position.set(...cam.position);
 
@@ -220,7 +284,7 @@ export default function BodyViewer({
     controls.target.set(...cam.target);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
-    controls.minDistance = 0.4;
+    controls.minDistance = 0.15;
     controls.maxDistance = Math.max(5.5, cam.position[2] * 1.35);
     controls.maxPolarAngle = Math.PI * 0.96;
     controls.update();
@@ -241,42 +305,84 @@ export default function BodyViewer({
     scene.add(rim);
 
     // Sombra de contato no piso
+    // piso de estúdio (concreto claro) sob o modelo
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(8, 64),
+      new THREE.MeshStandardMaterial({ color: new THREE.Color("#b7a897"), roughness: 0.96, metalness: 0 }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.0015;
+    scene.add(floor);
+
     const shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(1.5, 1.1),
       new THREE.MeshBasicMaterial({ map: makeShadowTexture(), transparent: true, depthWrite: false }),
     );
     shadow.rotation.x = -Math.PI / 2;
-    shadow.position.set(0, 0.002, 0.02);
-    shadow.renderOrder = -1;
+    shadow.position.set(0, 0.001, 0.02);
+    shadow.renderOrder = 1;
     scene.add(shadow);
 
+    // Corpo branco liso, sem textura de pele
     const bodyMaterial = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(skinHex(initial.skinTone)),
-      roughness: 0.74,
+      color: new THREE.Color("#f4f3f0"),
+      roughness: 0.8,
       metalness: 0,
-      clearcoat: 0.12,
+      clearcoat: 0.08,
       clearcoatRoughness: 0.55,
-      sheen: 0.18,
+      sheen: 0.15,
       sheenRoughness: 0.6,
-      sheenColor: new THREE.Color("#fff1e0"),
+      sheenColor: new THREE.Color("#ffffff"),
     });
     const initialGeometries = buildBodyGeometries(data, initial);
     const bodyMesh = new THREE.Mesh(initialGeometries.body, bodyMaterial);
     bodyMesh.name = "body";
     scene.add(bodyMesh);
 
+    // Abre perto da primeira tatuagem quando pedido (proposta do cliente).
+    if (initialFocusRef.current) {
+      const view = tattooView(initialGeometries.body, initialFocusRef.current);
+      if (view) {
+        camera.position.copy(view.position);
+        controls.target.copy(view.target);
+        controls.update();
+      }
+    }
+
+    // Cabelo branco liso, sem textura e sem cor
     const hairMaterial = new THREE.MeshStandardMaterial({
-      color: new THREE.Color("#2f2219"),
+      color: new THREE.Color("#f4f3f0"),
       roughness: 0.8,
       metalness: 0,
+      side: THREE.DoubleSide,
     });
     const hairMesh = new THREE.Mesh(initialGeometries.hair, hairMaterial);
     hairMesh.name = "hair";
     hairMesh.raycast = () => {};
     scene.add(hairMesh);
 
+    const eyeMaterial = new THREE.MeshStandardMaterial({
+      color: new THREE.Color("#ffffff"),
+      roughness: 0.25,
+      metalness: 0,
+      alphaTest: 0.5,
+    });
+    const eyeMesh = new THREE.Mesh(eyeGeometry(initialGeometries.eyes), eyeMaterial);
+    eyeMesh.name = "eyes";
+    eyeMesh.renderOrder = 3;
+    eyeMesh.raycast = () => {};
+    scene.add(eyeMesh);
+
     const decalGroup = new THREE.Group();
     scene.add(decalGroup);
+
+    // Textura dos olhos (MakeHuman CC0)
+    loadTexture("/models/eye-brown.png")
+      .then((tex) => {
+        eyeMaterial.map = tex;
+        eyeMaterial.needsUpdate = true;
+      })
+      .catch(() => {});
 
     sceneRefs.current = {
       renderer,
@@ -287,6 +393,9 @@ export default function BodyViewer({
       bodyMaterial,
       hairMesh,
       hairMaterial,
+      eyeMesh,
+      eyeMaterial,
+      floor,
       decalGroup,
     };
 
@@ -316,8 +425,12 @@ export default function BodyViewer({
         tweenTo(target, pos);
       },
       resetCamera() {
-        const c = defaultCamera(bodyRef.current.heightCm, camera.aspect);
+        const c = defaultCamera(camera.aspect);
         tweenTo(new THREE.Vector3(...c.target), new THREE.Vector3(...c.position));
+      },
+      focusTattoo(t: TattooFocus) {
+        const view = tattooView(bodyMesh.geometry as THREE.BufferGeometry, t);
+        if (view) tweenTo(view.target, view.position);
       },
       exportPng() {
         renderer.render(scene, camera);
@@ -406,9 +519,14 @@ export default function BodyViewer({
       bodyMaterial.dispose();
       hairMesh.geometry.dispose();
       hairMaterial.dispose();
+      eyeMesh.geometry.dispose();
+      eyeMaterial.dispose();
+      floor.geometry.dispose();
+      (floor.material as THREE.Material).dispose();
       shadow.geometry.dispose();
       (shadow.material as THREE.MeshBasicMaterial).map?.dispose();
       (shadow.material as THREE.Material).dispose();
+      backdrop.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
       sceneRefs.current = null;
@@ -427,26 +545,21 @@ export default function BodyViewer({
       refs.bodyMesh.geometry = next.body;
       refs.hairMesh.geometry.dispose();
       refs.hairMesh.geometry = next.hair;
+      refs.eyeMesh.geometry.dispose();
+      refs.eyeMesh.geometry = eyeGeometry(next.eyes);
     }, 60);
     return () => window.clearTimeout(timer);
   }, [bodyKey, data]);
 
-  /* Reenquadra a câmera ao mudar gênero ou altura */
+  /* Reenquadra a câmera ao mudar gênero (a altura não mexe na câmera) */
   useEffect(() => {
     const refs = sceneRefs.current;
     if (!refs) return;
-    const c = defaultCamera(body.heightCm, refs.camera.aspect);
+    const c = defaultCamera(refs.camera.aspect);
     refs.camera.position.set(...c.position);
     refs.controls.target.set(...c.target);
     refs.controls.update();
-  }, [body.gender, body.heightCm]);
-
-  /* Tom de pele */
-  useEffect(() => {
-    const refs = sceneRefs.current;
-    if (!refs) return;
-    refs.bodyMaterial.color.set(skinHex(body.skinTone));
-  }, [body.skinTone]);
+  }, [body.gender]);
 
   /* Regenera os decalques a partir das âncoras (com debounce) */
   useEffect(() => {

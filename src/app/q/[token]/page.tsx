@@ -1,14 +1,57 @@
 import type { Metadata } from "next";
+import { appBaseUrl } from "@/lib/baseUrl";
 import { prisma } from "@/lib/db";
+import { DEMO_VALID_UNTIL, isDemoQuoteToken } from "@/lib/demo";
 import type { QuoteSnapshot } from "@/lib/types";
 import ClientProposal from "@/components/public/ClientProposal";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Proposta de tatuagem — INKFLOW",
-  robots: { index: false, follow: false },
-};
+function parseSnapshot(json: string | null): QuoteSnapshot | null {
+  if (!json) return null;
+  try {
+    const s = JSON.parse(json) as QuoteSnapshot;
+    if (!s || s.version !== 1 || !s.body) return null;
+    return s;
+  } catch {
+    return null;
+  }
+}
+
+/** Prévia no WhatsApp e em redes: título, estúdio e imagem da arte. */
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params;
+  const quote = await prisma.quote.findUnique({ where: { token } });
+  const snapshot = parseSnapshot(quote?.snapshotJson ?? null);
+  if (!snapshot) {
+    return { title: "Proposta de tatuagem — INKFLOW", robots: { index: false, follow: false } };
+  }
+  const base = appBaseUrl();
+  const studioName = snapshot.studio.name || "Estúdio";
+  const title = `${snapshot.projectName} — proposta de ${studioName}`;
+  const description = `Simulação em 3D feita no estúdio ${studioName}. Gire o corpo, veja as medidas e aprove a proposta.`;
+  const image = `${base}/api/public/${encodeURIComponent(token)}/image`;
+  return {
+    metadataBase: new URL(base),
+    title,
+    description,
+    robots: { index: false, follow: false },
+    openGraph: {
+      title,
+      description,
+      siteName: studioName,
+      type: "website",
+      url: `${base}/q/${encodeURIComponent(token)}`,
+      images: [{ url: image, width: 1200, height: 630, alt: title }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [image],
+    },
+  };
+}
 
 function Unavailable({ reason }: { reason: "missing" | "revoked" }) {
   return (
@@ -33,25 +76,24 @@ function Unavailable({ reason }: { reason: "missing" | "revoked" }) {
 
 export default async function PublicQuotePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
+  const demo = isDemoQuoteToken(token);
   const quote = await prisma.quote.findUnique({ where: { token } });
   if (!quote) return <Unavailable reason="missing" />;
-  if (quote.status === "REVOKED") return <Unavailable reason="revoked" />;
-  if (!quote.snapshotJson) return <Unavailable reason="missing" />;
+  if (!demo && quote.status === "REVOKED") return <Unavailable reason="revoked" />;
 
-  let snapshot: QuoteSnapshot;
-  try {
-    snapshot = JSON.parse(quote.snapshotJson) as QuoteSnapshot;
-  } catch {
-    return <Unavailable reason="missing" />;
-  }
-  if (!snapshot || snapshot.version !== 1 || !snapshot.body) return <Unavailable reason="missing" />;
+  const snapshot = parseSnapshot(quote.snapshotJson);
+  if (!snapshot) return <Unavailable reason="missing" />;
+
+  // O link de demonstração não pode ser revogado e tem validade distante.
+  if (demo) snapshot.quote.validUntil = DEMO_VALID_UNTIL;
 
   return (
     <ClientProposal
       snapshot={snapshot}
       token={token}
-      initialStatus={quote.status}
-      initialMessage={quote.changeMessage ?? ""}
+      initialStatus={demo ? "SENT" : quote.status}
+      initialMessage={demo ? "" : (quote.changeMessage ?? "")}
+      demo={demo}
     />
   );
 }

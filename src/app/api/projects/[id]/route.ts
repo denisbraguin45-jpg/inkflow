@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getStudioContext } from "@/lib/auth";
 import { normalizeBody } from "@/lib/bodyParams";
 import { prisma } from "@/lib/db";
+import { DEMO_READONLY_MESSAGE, isDemoEmail } from "@/lib/demo";
 import { MAX_TATTOOS_PER_PROJECT } from "@/lib/plans";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -18,6 +19,9 @@ function clamp(v: number, min: number, max: number): number {
 export async function PUT(req: Request, { params }: Ctx) {
   const ctx = await getStudioContext();
   if (!ctx) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  if (isDemoEmail(ctx.user.email)) {
+    return NextResponse.json({ error: DEMO_READONLY_MESSAGE }, { status: 403 });
+  }
   const { id } = await params;
   const studioId = ctx.studio.id;
 
@@ -125,6 +129,9 @@ export async function PUT(req: Request, { params }: Ctx) {
 export async function DELETE(_req: Request, { params }: Ctx) {
   const ctx = await getStudioContext();
   if (!ctx) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  if (isDemoEmail(ctx.user.email)) {
+    return NextResponse.json({ error: DEMO_READONLY_MESSAGE }, { status: 403 });
+  }
   const { id } = await params;
   const deleted = await prisma.project.deleteMany({ where: { id, studioId: ctx.studio.id } });
   if (deleted.count === 0) return NextResponse.json({ error: "Projeto não encontrado." }, { status: 404 });

@@ -5,12 +5,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 const NAV = [
-  { href: "/dashboard", label: "Painel" },
-  { href: "/projects", label: "Projetos" },
-  { href: "/library", label: "Biblioteca" },
-  { href: "/quotes", label: "Orçamentos" },
-  { href: "/clients", label: "Clientes" },
-  { href: "/settings", label: "Configurações" },
+  { href: "/app", label: "Painel" },
+  { href: "/app/simulator", label: "Simulador" },
+  { href: "/app/projects", label: "Projetos" },
+  { href: "/app/library", label: "Biblioteca" },
+  { href: "/app/quotes", label: "Orçamentos" },
+  { href: "/app/clients", label: "Clientes" },
+  { href: "/app/settings", label: "Configurações" },
 ];
 
 function Icon({ name, className }: { name: string; className?: string }) {
@@ -32,6 +33,13 @@ function Icon({ name, className }: { name: string; className?: string }) {
           <rect x="14" y="3" width="7" height="5" rx="1.5" />
           <rect x="14" y="12" width="7" height="9" rx="1.5" />
           <rect x="3" y="16" width="7" height="5" rx="1.5" />
+        </svg>
+      );
+    case "Simulador":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="5" r="2.4" />
+          <path d="M5 9.5h14M12 7.4v6M12 13.4 8.2 21M12 13.4l3.8 7.6" />
         </svg>
       );
     case "Projetos":
@@ -76,18 +84,21 @@ export default function AppShell({
   studioName,
   planLabel,
   userName,
+  isAdmin = false,
   children,
 }: {
   studioName: string;
   planLabel: string;
   userName: string;
+  isAdmin?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
-  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const isActive = (href: string) =>
+    href === "/app" ? pathname === "/app" : pathname === href || pathname.startsWith(`${href}/`);
 
   async function logout() {
     setBusy(true);
@@ -99,7 +110,7 @@ export default function AppShell({
   return (
     <div className="min-h-screen md:flex">
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-panel/70 p-5 md:flex">
-        <Link href="/dashboard" className="flex items-center gap-2.5 px-2 py-1">
+        <Link href="/app" className="flex items-center gap-2.5 px-2 py-1">
           <span className="inline-block h-2 w-2 rounded-full bg-copper" />
           <span className="text-sm font-semibold tracking-[0.3em] text-cream">INKFLOW</span>
         </Link>
@@ -122,6 +133,15 @@ export default function AppShell({
               {item.label}
             </Link>
           ))}
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className="mt-2 flex items-center gap-3 rounded-xl border border-copper/30 px-3 py-2.5 text-sm text-copper transition hover:bg-copper/10"
+            >
+              <Icon name="Simulador" />
+              Administração
+            </Link>
+          )}
         </nav>
         <div className="border-t border-line pt-4">
           <p className="truncate px-2 text-xs text-muted">{userName}</p>
@@ -134,7 +154,7 @@ export default function AppShell({
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-30 border-b border-line bg-base/90 backdrop-blur md:hidden">
           <div className="flex items-center justify-between px-4 py-3">
-            <Link href="/dashboard" className="flex items-center gap-2">
+            <Link href="/app" className="flex items-center gap-2">
               <span className="inline-block h-2 w-2 rounded-full bg-copper" />
               <span className="text-sm font-semibold tracking-[0.28em]">INKFLOW</span>
             </Link>
@@ -154,6 +174,11 @@ export default function AppShell({
                 {item.label}
               </Link>
             ))}
+            {isAdmin && (
+              <Link href="/admin" className="whitespace-nowrap rounded-full px-3 py-1.5 text-xs text-copper">
+                Admin
+              </Link>
+            )}
           </nav>
         </header>
         <main className="mx-auto w-full max-w-[1400px] p-4 sm:p-6 lg:p-8">{children}</main>

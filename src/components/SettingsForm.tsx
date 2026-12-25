@@ -8,10 +8,12 @@ export default function SettingsForm({
   studioName,
   whatsapp,
   settings,
+  readOnly = false,
 }: {
   studioName: string;
   whatsapp: string;
   settings: PriceSettingsData;
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const [name, setName] = useState(studioName);
@@ -193,8 +195,8 @@ export default function SettingsForm({
       </section>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={saving} className="btn-primary">
-          {saving ? "Salvando..." : "Salvar configurações"}
+        <button type="submit" disabled={saving || readOnly} className="btn-primary">
+          {saving ? "Salvando..." : readOnly ? "Somente leitura na demonstração" : "Salvar configurações"}
         </button>
         {error && <p className="text-sm text-red-300">{error}</p>}
         {message && <p className="text-sm text-emerald-300">{message}</p>}

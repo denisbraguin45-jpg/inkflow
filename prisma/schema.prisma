@@ -16,25 +16,45 @@ model Upload {
 }
 
 model User {
-  id          String         @id @default(cuid())
-  email       String         @unique
-  name        String?
-  createdAt   DateTime       @default(now())
-  memberships StudioMember[]
+  id              String          @id @default(cuid())
+  email           String          @unique
+  name            String?
+  phone           String          @default("")
+  passwordHash    String?
+  /// user | super_admin — só é alterado por procedimento de backend.
+  role            String          @default("user")
+  /// pending | approved | rejected | suspended
+  accessStatus    String          @default("pending")
+  emailVerifiedAt DateTime?
+  lastLoginAt     DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @default(now()) @updatedAt
+  memberships     StudioMember[]
+  passwordResets  PasswordReset[]
+  adminLogs       AdminLog[]
+
+  @@index([accessStatus])
+  @@index([role])
 }
 
+/// O Studio é a organização (estúdio) do usuário: todos os dados de domínio são isolados por studioId.
 model Studio {
   id            String         @id @default(cuid())
   name          String
   whatsapp      String         @default("")
-  plan          String         @default("founder")
+  plan          String         @default("trial")
+  /// active | suspended
+  status        String         @default("active")
   createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @default(now()) @updatedAt
   members       StudioMember[]
   clients       Client[]
   assets        TattooAsset[]
   projects      Project[]
   quotes        Quote[]
   priceSettings PriceSettings?
+  subscriptions Subscription[]
+  invitations   Invitation[]
 }
 
 model StudioMember {
@@ -175,13 +195,98 @@ model Quote {
   @@index([projectId])
 }
 
-model OtpCode {
+model AccessRequest {
+  id         String    @id @default(cuid())
+  fullName   String
+  email      String
+  phone      String    @default("")
+  studioName String    @default("")
+  /// pending | approved | rejected
+  status     String    @default("pending")
+  /// Observações internas do administrador.
+  notes      String    @default("")
+  reviewedBy String?
+  reviewedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([email])
+  @@index([status])
+  @@index([createdAt])
+}
+
+/// Convite individual de acesso (também usado como link de ativação após aprovação).
+model Invitation {
+  id             String    @id @default(cuid())
+  email          String
+  /// invite | approval | admin
+  kind           String    @default("invite")
+  studioName     String    @default("")
+  organizationId String?
+  tokenHash      String    @unique
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  revokedAt      DateTime?
+  createdBy      String?
+  createdAt      DateTime  @default(now())
+  organization   Studio?   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([email])
+  @@index([organizationId])
+}
+
+model PasswordReset {
   id        String    @id @default(cuid())
-  email     String
-  code      String
+  userId    String
+  tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([email])
+  @@index([userId])
+}
+
+model Plan {
+  id          String         @id
+  name        String
+  description String         @default("")
+  priceLabel  String         @default("")
+  limits      Json
+  features    Json
+  active      Boolean        @default(true)
+  sortOrder   Int            @default(0)
+  createdAt   DateTime       @default(now())
+  subscriptions Subscription[]
+}
+
+/// Assinatura da organização (Studio). Sem cobrança automática nesta etapa.
+model Subscription {
+  id             String    @id @default(cuid())
+  organizationId String
+  planId         String
+  /// active | trialing | canceled | expired
+  status         String    @default("active")
+  startsAt       DateTime  @default(now())
+  expiresAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  organization   Studio    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  plan           Plan      @relation(fields: [planId], references: [id])
+
+  @@index([organizationId])
+  @@index([planId])
+}
+
+model AdminLog {
+  id           String   @id @default(cuid())
+  adminId      String
+  action       String
+  targetUserId String?
+  metadata     Json?
+  createdAt    DateTime @default(now())
+  admin        User     @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([targetUserId])
 }

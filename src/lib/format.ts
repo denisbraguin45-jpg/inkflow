@@ -16,6 +16,14 @@ export function dateTime(value: Date | string | null | undefined): string {
   return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(d);
 }
 
+/** Data ISO (AAAA-MM-DD) no formato brasileiro (DD/MM/AAAA). */
+export function dateBr(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!m) return iso;
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
 export function onlyDigits(v: string): string {
   return (v || "").replace(/\D/g, "");
 }

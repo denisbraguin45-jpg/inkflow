@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { isDemoQuoteToken } from "@/lib/demo";
 
 type Ctx = { params: Promise<{ token: string }> };
 
@@ -8,6 +9,12 @@ export async function POST(req: Request, { params }: Ctx) {
   const quote = await prisma.quote.findUnique({ where: { token } });
   if (!quote || quote.status === "REVOKED" || !quote.snapshotJson) {
     return NextResponse.json({ error: "Este link não está mais disponível." }, { status: 404 });
+  }
+  if (isDemoQuoteToken(token)) {
+    return NextResponse.json(
+      { error: "Esta é uma proposta de demonstração: aprovar ou pedir alteração não envia nada." },
+      { status: 403 },
+    );
   }
   const body = await req.json().catch(() => ({}));
   const action = String(body?.action ?? "");

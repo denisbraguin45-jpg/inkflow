@@ -3,19 +3,18 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import BodyViewer, { type ViewerApi } from "@/components/viewer/BodyViewer";
+import BodyViewer, { type TattooFocus, type ViewerApi } from "@/components/viewer/BodyViewer";
 import { StatusPill } from "@/components/ui";
 import {
   BODY_PRESETS,
   HEIGHT_RANGE,
-  SKIN_TONES,
   normalizeBody,
   type BodyParams,
   type BodyPreset,
 } from "@/lib/bodyParams";
 import { brl, formatCm, whatsappLink } from "@/lib/format";
 import { COMPLEXITY_LABELS, computePrice, quoteFactors, roundMoney, type PriceSettingsData } from "@/lib/pricing";
-import { REGION_VIEWS, regionLabel } from "@/lib/regions";
+import { REGION_VIEWS } from "@/lib/regions";
 import type { AnchorInput, AssetLite, TattooData } from "@/lib/types";
 import { useEditorStore } from "@/store/editor";
 
@@ -54,6 +53,7 @@ interface Props {
   baseUrl: string;
   defaultValidUntil: string;
   latestQuote: LatestQuoteProp | null;
+  readOnly?: boolean;
 }
 
 interface QuoteForm {
@@ -86,6 +86,7 @@ export default function EditorClient({
   baseUrl,
   defaultValidUntil,
   latestQuote,
+  readOnly = false,
 }: Props) {
   const router = useRouter();
   const store = useEditorStore();
@@ -118,6 +119,7 @@ export default function EditorClient({
   const [info, setInfo] = useState("");
   const [copied, setCopied] = useState(false);
   const [activeRegion, setActiveRegion] = useState<string | null>(null);
+  const [tab, setTab] = useState<"corpo" | "desenhos" | "orcamento">("corpo");
 
   useEffect(() => {
     useEditorStore.getState().init({
@@ -187,9 +189,25 @@ export default function EditorClient({
   }
 
   function focusRegion(id: string) {
+    const region = REGION_VIEWS.find((r) => r.id === id);
     viewerApi.current?.setRegion(id);
     setActiveRegion(id);
-    setQuote((q) => ({ ...q, region: regionLabel(id) }));
+    if (region) setQuote((q) => ({ ...q, region: region.quoteRegion ?? region.label }));
+  }
+
+  function selectTattoo(id: string) {
+    store.select(id);
+    const t = useEditorStore.getState().tattoos.find((item) => item.id === id);
+    if (!t) return;
+    const focus: TattooFocus = {
+      faceIndex: t.faceIndex,
+      baryU: t.baryU,
+      baryV: t.baryV,
+      baryW: t.baryW,
+      widthCm: t.widthCm,
+      heightCm: t.heightCm,
+    };
+    viewerApi.current?.focusTattoo(focus);
   }
 
   function exportPng() {
@@ -207,6 +225,10 @@ export default function EditorClient({
   }
 
   async function saveProject(): Promise<boolean> {
+    if (readOnly) {
+      setInfo("Conta de demonstração: as alterações não são salvas.");
+      return false;
+    }
     setSaving(true);
     setError("");
     setInfo("");
@@ -250,6 +272,10 @@ export default function EditorClient({
   }
 
   async function generateLink() {
+    if (readOnly) {
+      setError("Conta de demonstração: não é possível gerar links.");
+      return;
+    }
     setGenerating(true);
     setError("");
     setInfo("");
@@ -272,7 +298,7 @@ export default function EditorClient({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Não foi possível gerar o link.");
       setShare({ id: data.quote.id, url: data.quote.url, status: data.quote.status });
-      setInfo("Link gerado com um snapshot imutável do projeto.");
+      setInfo("Link gerado com uma cópia fixa do projeto.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível gerar o link.");
     } finally {
@@ -281,10 +307,11 @@ export default function EditorClient({
   }
 
   async function deleteProject() {
+    if (readOnly) return;
     if (!window.confirm("Excluir este projeto e seus orçamentos? Esta ação não pode ser desfeita.")) return;
     const res = await fetch(`/api/projects/${project.id}`, { method: "DELETE" });
     if (res.ok) {
-      router.push("/projects");
+      router.push("/app/projects");
       router.refresh();
     } else {
       setError("Não foi possível excluir o projeto.");
@@ -309,7 +336,7 @@ export default function EditorClient({
     <div className="space-y-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <Link href="/projects" className="btn-ghost shrink-0 px-2" aria-label="Voltar para projetos">
+          <Link href="/app/projects" className="btn-ghost shrink-0 px-2" aria-label="Voltar para projetos">
             ←
           </Link>
           <div className="min-w-0 flex-1">
@@ -331,14 +358,22 @@ export default function EditorClient({
           <button type="button" onClick={exportPng} className="btn text-xs sm:text-sm">
             Exportar PNG
           </button>
-          <button type="button" onClick={() => saveProject()} disabled={saving} className="btn text-xs sm:text-sm">
+          <button type="button" onClick={() => saveProject()} disabled={saving || readOnly} className="btn text-xs sm:text-sm">
             {saving ? "Salvando..." : "Salvar projeto"}
           </button>
-          <button type="button" onClick={deleteProject} className="btn-ghost hidden text-xs text-muted hover:text-red-300 sm:inline-flex">
-            Excluir
-          </button>
+          {!readOnly && (
+            <button type="button" onClick={deleteProject} className="btn-ghost hidden text-xs text-muted hover:text-red-300 sm:inline-flex">
+              Excluir
+            </button>
+          )}
         </div>
       </div>
+
+      {readOnly && (
+        <div role="status" className="rounded-xl border border-line bg-panel2 px-4 py-2.5 text-sm text-muted">
+          Conta de demonstração: você pode explorar o editor, mas as alterações não são salvas.
+        </div>
+      )}
 
       {(error || info) && (
         <div
@@ -353,9 +388,9 @@ export default function EditorClient({
 
       <div className="grid gap-4 xl:grid-cols-[292px_minmax(0,1fr)_352px]">
         {/* Coluna esquerda: corpo */}
-        <div className="order-2 space-y-4 xl:order-1">
+        <div className={`order-2 space-y-4 xl:order-1 ${tab === "corpo" ? "" : "hidden xl:block"}`}>
           <section className="card p-4">
-            <h2 className="font-display text-lg text-cream">Body · Composition</h2>
+            <h2 className="font-display text-lg text-cream">Corpo</h2>
             <div className="mt-3">
               <p className="label">Modelo</p>
               <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-line bg-panel2 p-1">
@@ -366,10 +401,10 @@ export default function EditorClient({
                     onClick={() =>
                       setBodyPatch({
                         gender: g,
-                        preset: g === "male" ? "superman" : "modelo",
+                        preset: g === "male" ? "atletico" : "modelo",
                         mass: g === "male" ? 0.3 : 0.18,
-                        muscle: g === "male" ? 0.95 : 0.48,
-                        heightCm: g === "male" ? 182 : 172,
+                        muscle: g === "male" ? 0.82 : 0.48,
+                        heightCm: g === "male" ? 175 : 165,
                       })
                     }
                     className={`rounded-lg px-3 py-1.5 text-sm transition ${
@@ -461,34 +496,11 @@ export default function EditorClient({
                 Escultura 3D com morphs reais de gênero, massa e musculatura. Os decalques ficam presos aos triângulos da malha e acompanham cada mudança.
               </p>
             </div>
-
-            <div className="mt-4">
-              <p className="label">Tom de pele</p>
-              <div className="flex gap-2.5">
-                {SKIN_TONES.map((tone) => (
-                  <button
-                    key={tone.id}
-                    type="button"
-                    title={tone.label}
-                    aria-label={`Tom de pele ${tone.label}`}
-                    aria-pressed={body.skinTone === tone.id}
-                    onClick={() => setBodyPatch({ skinTone: tone.id })}
-                    className={`h-8 w-8 rounded-full border-2 transition ${
-                      body.skinTone === tone.id ? "border-copper scale-110" : "border-line hover:border-line2"
-                    }`}
-                    style={{ backgroundColor: tone.hex }}
-                  />
-                ))}
-              </div>
-              <p className="mt-1.5 text-[11px] text-muted">
-                {SKIN_TONES.find((t) => t.id === body.skinTone)?.label}
-              </p>
-            </div>
           </section>
 
           <section className="card p-4">
-            <h2 className="font-display text-lg text-cream">Regions · Camera</h2>
-            <p className="mt-0.5 text-[11px] text-muted">Atalhos de câmera (12 regiões do corpo)</p>
+            <h2 className="font-display text-lg text-cream">Regiões · Câmera</h2>
+            <p className="mt-0.5 text-[11px] text-muted">Atalhos de câmera com lado direito e esquerdo</p>
             <div className="mt-3 grid grid-cols-2 gap-1.5">
               {REGION_VIEWS.map((r) => (
                 <button
@@ -508,9 +520,9 @@ export default function EditorClient({
           </section>
         </div>
 
-        {/* Centro: viewer */}
-        <div className="order-1 xl:order-2">
-          <div className="relative h-[56vh] min-h-[420px] overflow-hidden rounded-2xl border border-line bg-[#e3ddd3] xl:sticky xl:top-6 xl:h-[calc(100vh-150px)] xl:min-h-[600px]" style={{ boxShadow: "inset 0 0 90px rgba(40,30,20,0.08)" }}>
+        {/* Centro: viewer (fixo no topo no celular) */}
+        <div className="sticky top-[76px] z-20 order-1 -mx-4 bg-base px-4 pt-2 xl:static xl:order-2 xl:mx-0 xl:bg-transparent xl:p-0">
+          <div className="relative h-[44vh] min-h-[280px] max-h-[400px] overflow-hidden rounded-2xl border border-line bg-[#e3ddd3] sm:h-[52vh] sm:min-h-[340px] xl:sticky xl:top-6 xl:h-[calc(100vh-150px)] xl:min-h-[600px] xl:max-h-none" style={{ boxShadow: "inset 0 0 90px rgba(40,30,20,0.08)" }}>
             <BodyViewer
               body={body}
               tattoos={tattoos}
@@ -560,21 +572,37 @@ export default function EditorClient({
               </div>
             )}
           </div>
+          <div className="mt-2 flex gap-1.5 rounded-xl border border-line bg-panel p-1 xl:hidden">
+            {([["corpo", "Corpo"], ["desenhos", "Desenhos"], ["orcamento", "Orçamento"]] as const).map(
+              ([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setTab(key)}
+                  className={`flex-1 rounded-lg px-2 py-1.5 text-xs transition ${
+                    tab === key ? "bg-copper/20 font-medium text-copper" : "text-muted"
+                  }`}
+                >
+                  {label}
+                </button>
+              ),
+            )}
+          </div>
         </div>
 
         {/* Coluna direita: desenhos, camadas, ajustes, orçamento */}
-        <div className="order-3 space-y-4">
-          <section className="card p-4">
+        <div className={`order-3 space-y-4 xl:order-3 ${tab === "corpo" ? "hidden xl:block" : ""}`}>
+          <section className={`card p-4 ${tab === "desenhos" ? "" : "hidden xl:block"}`}>
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg text-cream">Project · Assets</h2>
-              <Link href="/library" className="text-xs text-copper hover:underline">
+              <h2 className="font-display text-lg text-cream">Desenhos</h2>
+              <Link href="/app/library" className="text-xs text-copper hover:underline">
                 Biblioteca →
               </Link>
             </div>
             {assets.length === 0 ? (
               <p className="mt-2 text-xs leading-relaxed text-muted">
                 Sua biblioteca está vazia.{" "}
-                <Link href="/library" className="text-copper underline">
+                <Link href="/app/library" className="text-copper underline">
                   Envie um PNG transparente
                 </Link>{" "}
                 para começar.
@@ -593,7 +621,7 @@ export default function EditorClient({
                       className={`flex aspect-square flex-col items-center justify-center rounded-xl border p-1.5 transition ${
                         armed?.id === a.id
                           ? "border-copper bg-copper/15"
-                          : "border-line bg-[#1b1815] hover:border-line2"
+                          : "border-line bg-[#f3eee6] hover:border-line2"
                       }`}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -611,9 +639,9 @@ export default function EditorClient({
             )}
           </section>
 
-          <section className="card p-4">
+          <section className={`card p-4 ${tab === "desenhos" ? "" : "hidden xl:block"}`}>
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg text-cream">Layers</h2>
+              <h2 className="font-display text-lg text-cream">Camadas</h2>
               <span className="text-[11px] text-muted tabular-nums">{tattoos.length}/10</span>
             </div>
             {tattoos.length === 0 ? (
@@ -631,14 +659,14 @@ export default function EditorClient({
                       >
                         <button
                           type="button"
-                          onClick={() => store.select(t.id)}
+                          onClick={() => selectTattoo(t.id)}
                           className="flex min-w-0 flex-1 items-center gap-2 text-left"
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={t.assetUrl}
                             alt=""
-                            className="h-8 w-8 shrink-0 rounded-lg bg-[#221e1a] object-contain p-0.5"
+                            className="h-8 w-8 shrink-0 rounded-lg bg-[#f3eee6] object-contain p-0.5"
                           />
                           <span className="min-w-0">
                             <span className="block truncate text-xs font-medium text-cream">{t.assetName}</span>
@@ -672,8 +700,8 @@ export default function EditorClient({
             )}
           </section>
 
-          <section className="card p-4">
-            <h2 className="font-display text-lg text-cream">Properties · Transform</h2>
+          <section className={`card p-4 ${tab === "desenhos" ? "" : "hidden xl:block"}`}>
+            <h2 className="font-display text-lg text-cream">Ajustes</h2>
             {!selected ? (
               <p className="mt-2 text-xs text-muted">Selecione uma camada acima ou aplique um desenho no corpo.</p>
             ) : (
@@ -822,7 +850,7 @@ export default function EditorClient({
             )}
           </section>
 
-          <section className="card p-4 sm:p-5">
+          <section className={`card p-4 sm:p-5 ${tab === "orcamento" ? "" : "hidden xl:block"}`}>
             <h2 className="font-display text-lg text-cream">Orçamento</h2>
             <div className="mt-3 space-y-3">
               <div>
@@ -1032,21 +1060,21 @@ export default function EditorClient({
                 </div>
               </div>
 
-              <button type="button" onClick={generateLink} disabled={generating || saving} className="btn-primary w-full">
+              <button type="button" onClick={generateLink} disabled={generating || saving || readOnly} className="btn-primary w-full">
                 {generating ? "Gerando link..." : share ? "Atualizar link com o estado atual" : "Salvar e gerar link do cliente"}
               </button>
-              <button type="button" onClick={() => saveProject()} disabled={saving} className="btn w-full">
+              <button type="button" onClick={() => saveProject()} disabled={saving || readOnly} className="btn w-full">
                 {saving ? "Salvando..." : "Salvar projeto"}
               </button>
               <p className="text-[11px] leading-relaxed text-muted">
-                O link do cliente guarda um snapshot imutável (corpo, posições, preço e textos). Salvar o projeto depois
-                não altera um link já enviado.
+                O link do cliente guarda uma cópia fixa da proposta (corpo, posições, preço e textos). Salvar o
+                projeto depois não altera um link já enviado.
               </p>
             </div>
           </section>
 
           {(share || latestQuote) && (
-            <section className="card border-copper/30 p-4 sm:p-5">
+            <section className={`card border-copper/30 p-4 sm:p-5 ${tab === "orcamento" ? "" : "hidden xl:block"}`}>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display text-lg text-cream">Link do cliente</h2>
                 <StatusPill status={share?.status ?? latestQuote?.status ?? "SENT"} />
@@ -1080,7 +1108,7 @@ export default function EditorClient({
                       Enviar no WhatsApp
                     </a>
                   </div>
-                  <Link href={`/quotes/${share.id}`} className="mt-3 inline-block text-xs text-copper hover:underline">
+                  <Link href={`/app/quotes/${share.id}`} className="mt-3 inline-block text-xs text-copper hover:underline">
                     Ver orçamento, regenerar ou revogar link →
                   </Link>
                 </>
@@ -1097,7 +1125,7 @@ export default function EditorClient({
       {/* Timeline (camadas em linha, estilo After Effects) */}
       <section className="card px-3 py-2.5">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-base text-cream">Timeline · Camadas</h2>
+          <h2 className="font-display text-[16px] text-cream">Linha do tempo</h2>
           <span className="text-[11px] text-muted tabular-nums">{tattoos.length}/10</span>
         </div>
         {tattoos.length === 0 ? (
@@ -1115,14 +1143,14 @@ export default function EditorClient({
                 >
                   <button
                     type="button"
-                    onClick={() => store.select(t.id)}
+                    onClick={() => selectTattoo(t.id)}
                     className="flex min-w-0 flex-1 items-center gap-2 text-left"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={t.assetUrl}
                       alt=""
-                      className="h-9 w-9 shrink-0 rounded-lg bg-[#221e1a] object-contain p-0.5"
+                      className="h-9 w-9 shrink-0 rounded-lg bg-[#f3eee6] object-contain p-0.5"
                     />
                     <span className="min-w-0">
                       <span className="block truncate text-xs font-medium text-cream">{t.assetName}</span>

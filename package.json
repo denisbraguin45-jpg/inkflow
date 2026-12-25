@@ -11,8 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:push": "prisma db push",
-    "db:seed": "bun prisma/seed.ts",
-    "setup": "prisma generate && prisma db push && bun prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "setup": "prisma generate && prisma db push && tsx prisma/seed.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.2.1",
@@ -20,6 +20,7 @@
     "next": "^15.1.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "sharp": "^0.35.6",
     "three": "^0.170.0",
     "zustand": "^5.0.2"
   },
@@ -31,6 +32,7 @@
     "@types/three": "^0.170.0",
     "prisma": "^6.2.1",
     "tailwindcss": "^4.0.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.3",
     "vitest": "^2.1.8"
   }

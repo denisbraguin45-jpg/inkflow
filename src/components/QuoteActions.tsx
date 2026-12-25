@@ -12,6 +12,7 @@ export default function QuoteActions({
   clientWhatsapp,
   studioName,
   projectName,
+  readOnly = false,
 }: {
   quoteId: string;
   initialUrl: string;
@@ -20,6 +21,7 @@ export default function QuoteActions({
   clientWhatsapp: string;
   studioName: string;
   projectName: string;
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const [url, setUrl] = useState(initialUrl);
@@ -103,16 +105,22 @@ export default function QuoteActions({
 
       {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
 
-      <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
-        <button type="button" onClick={() => action("regenerate")} disabled={busy} className="btn text-xs">
-          {busy ? "Aguarde..." : revoked ? "Gerar novo link" : "Regenerar link"}
-        </button>
-        {!revoked && (
-          <button type="button" onClick={() => action("revoke")} disabled={busy} className="btn-danger text-xs">
-            Revogar link
+      {readOnly ? (
+        <p className="mt-4 border-t border-line pt-4 text-xs leading-relaxed text-muted">
+          Conta de demonstração: os botões de atualizar e revogar link ficam desativados.
+        </p>
+      ) : (
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
+          <button type="button" onClick={() => action("regenerate")} disabled={busy} className="btn text-xs">
+            {busy ? "Aguarde..." : revoked ? "Gerar novo link" : "Regenerar link"}
           </button>
-        )}
-      </div>
+          {!revoked && (
+            <button type="button" onClick={() => action("revoke")} disabled={busy} className="btn-danger text-xs">
+              Revogar link
+            </button>
+          )}
+        </div>
+      )}
     </section>
   );
 }

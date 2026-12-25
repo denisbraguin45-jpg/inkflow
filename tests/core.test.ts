@@ -65,7 +65,8 @@ describe("corpo 3D com morph targets", () => {
   const data = loadBodyData();
 
   it("carrega a malha base e normaliza a altura com os pés no zero", () => {
-    expect(data.body.positions.length / 3).toBe(13380);
+    expect(data.body.baseCount).toBe(19158);
+    expect(data.body.rvMap.length).toBe(14517);
     const body = normalizeBody({ gender: "female", heightCm: 175 });
     const morphed = computeMorph(data, body);
     let minY = Infinity;
@@ -95,7 +96,7 @@ describe("corpo 3D com morph targets", () => {
 
   it("âncora por triângulo + baricêntricas aponta para o ponto atingido pelo raio", () => {
     const body = normalizeBody({ gender: "female", mass: 0.35, muscle: 0.8, heightCm: 166 });
-    const anchor = resolveAnchorByRay(data, body, [0.5, 1.27, 2], [0, 0, -1]);
+    const anchor = resolveAnchorByRay(data, body, [0.05, 1.25, 2], [0, 0, -1]);
     expect(anchor.faceIndex).toBeGreaterThanOrEqual(0);
     expect(anchor.u + anchor.v + anchor.w).toBeCloseTo(1, 5);
     expect(anchor.point[2]).toBeGreaterThan(0.05);
