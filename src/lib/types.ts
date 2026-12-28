@@ -48,7 +48,8 @@ export interface QuoteSnapshot {
     notes: string;
     validUntil: string;
     price: number;
-    hourlyRate: number;
+    /** Campo legado: não é mais enviado ao link público. */
+    hourlyRate?: number;
     currency: "BRL";
   };
   createdAt: string;

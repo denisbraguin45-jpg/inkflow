@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { appBaseUrl } from "@/lib/baseUrl";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(appBaseUrl()),
   title: "INKFLOW — a tatuagem antes da agulha",
   description:
     "Simulador 3D de tatuagem e orçamento para tatuadores. Importe o desenho, veja no corpo, ajuste em centímetros e envie um link interativo para o cliente aprovar.",

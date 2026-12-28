@@ -162,12 +162,12 @@ export default function AppShell({
               Sair
             </button>
           </div>
-          <nav className="flex gap-1 overflow-x-auto px-3 pb-2">
+          <nav className="grid grid-cols-4 gap-1 px-3 pb-2">
             {NAV.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition ${
+                className={`truncate rounded-lg px-1.5 py-1.5 text-center text-[11px] transition ${
                   isActive(item.href) ? "bg-copper/15 font-medium text-copper" : "text-muted"
                 }`}
               >
@@ -175,7 +175,10 @@ export default function AppShell({
               </Link>
             ))}
             {isAdmin && (
-              <Link href="/admin" className="whitespace-nowrap rounded-full px-3 py-1.5 text-xs text-copper">
+              <Link
+                href="/admin"
+                className="truncate rounded-lg px-1.5 py-1.5 text-center text-[11px] text-copper"
+              >
                 Admin
               </Link>
             )}

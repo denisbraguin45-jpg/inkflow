@@ -18,6 +18,9 @@ export function SiteHeader() {
           <Link href="/#demonstracao" className="transition hover:text-cream">
             Demonstração
           </Link>
+          <Link href="/precos" className="transition hover:text-cream">
+            Planos
+          </Link>
           <Link href="/#acesso" className="transition hover:text-cream">
             Acesso
           </Link>
@@ -52,6 +55,9 @@ export function SiteFooter() {
         <nav className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
           <Link href="/#sobre" className="transition hover:text-cream">
             Sobre
+          </Link>
+          <Link href="/precos" className="transition hover:text-cream">
+            Planos
           </Link>
           <a href="mailto:contato@inkflow.app" className="transition hover:text-cream">
             Contato

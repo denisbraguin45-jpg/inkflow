@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { DecalGeometry } from "three/examples/jsm/geometries/DecalGeometry.js";
-import type { BodyParams } from "@/lib/bodyParams";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { skinHex, type BodyParams } from "@/lib/bodyParams";
 import type { BodyData } from "@/lib/bodyMorph";
 import { defaultCamera, REGION_SCALE_CM, REGION_VIEWS } from "@/lib/regions";
 import type { AnchorInput } from "@/lib/types";
@@ -19,11 +20,18 @@ export interface TattooFocus {
   heightCm: number;
 }
 
+export interface ExportPngOptions {
+  /** Largura em pixels do PNG exportado (padrão 2048). */
+  width?: number;
+  /** Sem fundo de estúdio (fundo transparente, só corpo e tatuagens). */
+  transparent?: boolean;
+}
+
 export interface ViewerApi {
   setRegion(id: string): void;
   resetCamera(): void;
   focusTattoo(t: TattooFocus): void;
-  exportPng(): string | null;
+  exportPng(opts?: ExportPngOptions): string | null;
 }
 
 export interface ViewerTattoo {
@@ -55,26 +63,141 @@ interface Props {
 
 const STAGE_BG = "#e3ddd3";
 
-const textureCache = new Map<string, THREE.Texture>();
+/** Cor média das texturas de pele MakeHuman (usada para calcular o tom escolhido). */
+const SKIN_MEAN: Record<"male" | "female", [number, number, number]> = {
+  female: [206, 158, 131],
+  male: [224, 168, 137],
+};
+
+/** Ganho de cor aplicado sobre a textura de pele para chegar no tom escolhido. */
+function skinGain(gender: "male" | "female", toneId: string): THREE.Color {
+  const hex = skinHex(toneId).replace("#", "");
+  const r = parseInt(hex.slice(0, 2), 16) || 226;
+  const g = parseInt(hex.slice(2, 4), 16) || 191;
+  const b = parseInt(hex.slice(4, 6), 16) || 164;
+  const mean = SKIN_MEAN[gender];
+  // 0,84 compensa a luz do estúdio para o tom não estourar para o branco.
+  const k = 0.84;
+  return new THREE.Color(
+    Math.min(1.2, (r / mean[0]) * k),
+    Math.min(1.2, (g / mean[1]) * k),
+    Math.min(1.2, (b / mean[2]) * k),
+  );
+}
+
+function skinUrl(gender: "male" | "female"): string {
+  return gender === "male" ? "/models/skin-male.jpg" : "/models/skin-female.jpg";
+}
+
+function hairUrl(gender: "male" | "female"): string {
+  return gender === "male" ? "/models/hair-male.webp" : "/models/hair-female.webp";
+}
+
+const MAX_ANISOTROPY = 8;
+
+const textureCache = new Map<string, Promise<THREE.Texture>>();
 
 function loadTexture(url: string): Promise<THREE.Texture> {
   const cached = textureCache.get(url);
-  if (cached) return Promise.resolve(cached);
-  return new Promise((resolve, reject) => {
+  if (cached) return cached;
+  const promise = new Promise<THREE.Texture>((resolve, reject) => {
     new THREE.TextureLoader().load(
       url,
       (tex) => {
         tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = 4;
+        tex.anisotropy = MAX_ANISOTROPY;
         tex.wrapS = THREE.ClampToEdgeWrapping;
         tex.wrapT = THREE.ClampToEdgeWrapping;
-        textureCache.set(url, tex);
         resolve(tex);
       },
       undefined,
-      () => reject(new Error("Falha ao carregar textura")),
+      () => {
+        textureCache.delete(url);
+        reject(new Error("Falha ao carregar textura"));
+      },
     );
   });
+  textureCache.set(url, promise);
+  return promise;
+}
+
+const imageCache = new Map<string, Promise<HTMLImageElement>>();
+
+function loadImage(url: string): Promise<HTMLImageElement> {
+  const cached = imageCache.get(url);
+  if (cached) return cached;
+  const promise = new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => {
+      imageCache.delete(url);
+      reject(new Error("Falha ao carregar desenho"));
+    };
+    img.src = url;
+  });
+  imageCache.set(url, promise);
+  return promise;
+}
+
+/**
+ * Prepara a arte como tinta sobre branco, para ser multiplicada pela pele.
+ * - fundo branco: onde é branco, a pele não muda;
+ * - tinta escurece a pele real (sombra, tom e textura continuam visíveis);
+ * - preto vira #1c1b22 (mais natural que preto puro) e o contraste cai ~10%;
+ * - borda levemente desfocada (feather) e margem branca de 8% para não esticar a borda.
+ */
+const INK_PAD = 0.08;
+const INK_WRAP = 1.6;
+const INK_MAX_SIDE = 1024;
+
+async function buildInkTexture(url: string, opacity: number): Promise<THREE.CanvasTexture> {
+  const img = await loadImage(url);
+  const srcW = img.naturalWidth || img.width || 512;
+  const srcH = img.naturalHeight || img.height || 512;
+  const scale = Math.min(1, INK_MAX_SIDE / Math.max(srcW, srcH));
+  const artW = Math.max(1, Math.round(srcW * scale));
+  const artH = Math.max(1, Math.round(srcH * scale));
+  const padX = Math.round((artW * INK_PAD) / (1 - 2 * INK_PAD));
+  const padY = Math.round((artH * INK_PAD) / (1 - 2 * INK_PAD));
+  const cw = artW + padX * 2;
+  const ch = artH + padY * 2;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = cw;
+  canvas.height = ch;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas indisponível");
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, cw, ch);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.globalAlpha = Math.min(1, Math.max(0.05, opacity)) * 0.9;
+  try {
+    ctx.filter = "blur(0.6px)";
+  } catch {
+    // Safari antigo ignora o filtro; o resultado continua válido.
+  }
+  ctx.drawImage(img, padX, padY, artW, artH);
+  ctx.filter = "none";
+  ctx.globalAlpha = 1;
+
+  // Piso de tinta: nenhum pixel fica mais escuro que #1c1b22; branco continua branco.
+  ctx.globalCompositeOperation = "lighten";
+  ctx.fillStyle = "#1c1b22";
+  ctx.fillRect(0, 0, cw, ch);
+  ctx.globalCompositeOperation = "source-over";
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = MAX_ANISOTROPY;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.repeat.set(INK_WRAP, INK_WRAP);
+  tex.offset.set((1 - INK_WRAP) / 2, (1 - INK_WRAP) / 2);
+  tex.needsUpdate = true;
+  return tex;
 }
 
 /** Sombra suave de contato no chão do estúdio. */
@@ -130,8 +253,14 @@ function eyeGeometry(e: EyeGeometryData | null): THREE.BufferGeometry {
   return geo;
 }
 
-function decalSignature(tattoos: ViewerTattoo[], selectedId: string | null | undefined): string {
+function decalSignature(
+  tattoos: ViewerTattoo[],
+  selectedId: string | null | undefined,
+  skinTone: string,
+): string {
   return (
+    skinTone +
+    "::" +
     (selectedId ?? "") +
     "::" +
     tattoos
@@ -222,6 +351,9 @@ export default function BodyViewer({
     eyeMesh: THREE.Mesh;
     eyeMaterial: THREE.MeshStandardMaterial;
     floor: THREE.Mesh;
+    shadow: THREE.Mesh;
+    backdrop: THREE.Texture;
+    envTexture: THREE.Texture;
     decalGroup: THREE.Group;
   } | null>(null);
   const tweenRef = useRef<{
@@ -235,7 +367,7 @@ export default function BodyViewer({
   const decalBuildRef = useRef(0);
 
   const bodyKey = `${body.gender}|${body.mass.toFixed(3)}|${body.muscle.toFixed(3)}|${body.heightCm.toFixed(2)}`;
-  const decalKey = decalSignature(tattoos, selectedId);
+  const decalKey = decalSignature(tattoos, selectedId, body.skinTone);
 
   /* Carrega a malha + morph targets uma única vez */
   useEffect(() => {
@@ -257,11 +389,11 @@ export default function BodyViewer({
     const container = containerRef.current;
     if (!container || !data) return;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.setSize(container.clientWidth || 640, container.clientHeight || 560, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.02;
+    renderer.toneMappingExposure = 0.9;
     renderer.domElement.style.display = "block";
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
@@ -273,6 +405,12 @@ export default function BodyViewer({
     const backdrop = makeBackdropTexture();
     scene.background = backdrop;
     scene.fog = new THREE.Fog("#e6dfd4", 2.8, 7.5);
+
+    // Iluminação de estúdio (RoomEnvironment, CC0 do Three.js) para reflexos suaves na pele.
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTexture;
+    pmrem.dispose();
 
     const initial = bodyRef.current;
     const initialAspect = (container.clientWidth || 640) / (container.clientHeight || 560);
@@ -292,20 +430,19 @@ export default function BodyViewer({
       tweenRef.current = null;
     });
 
-    // Luz de estúdio claro: escultura de gesso com sombras suaves
-    scene.add(new THREE.HemisphereLight(0xfffaf3, 0x7d7165, 0.72));
-    const key = new THREE.DirectionalLight(0xfff3e4, 2.05);
+    // Luzes suaves: o ambiente já dá luz difusa, então a chave e o contorno ficam mais leves.
+    scene.add(new THREE.HemisphereLight(0xfffaf3, 0x7d7165, 0.14));
+    const key = new THREE.DirectionalLight(0xfff3e4, 0.95);
     key.position.set(1.6, 2.8, 2.4);
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0xdde7ff, 0.4);
+    const fill = new THREE.DirectionalLight(0xdde7ff, 0.18);
     fill.position.set(-2.4, 1.4, 1.2);
     scene.add(fill);
-    const rim = new THREE.DirectionalLight(0xffffff, 1.35);
+    const rim = new THREE.DirectionalLight(0xffffff, 0.5);
     rim.position.set(-0.8, 2.4, -2.8);
     scene.add(rim);
 
-    // Sombra de contato no piso
-    // piso de estúdio (concreto claro) sob o modelo
+    // Piso de estúdio (concreto claro) sob o modelo
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(8, 64),
       new THREE.MeshStandardMaterial({ color: new THREE.Color("#b7a897"), roughness: 0.96, metalness: 0 }),
@@ -323,16 +460,17 @@ export default function BodyViewer({
     shadow.renderOrder = 1;
     scene.add(shadow);
 
-    // Corpo branco liso, sem textura de pele
+    // Pele: textura MakeHuman (poros, marcas, rosto e mãos) tingida pelo tom escolhido.
     const bodyMaterial = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color("#f4f3f0"),
-      roughness: 0.8,
+      color: skinGain(initial.gender, initial.skinTone),
+      roughness: 0.6,
       metalness: 0,
-      clearcoat: 0.08,
-      clearcoatRoughness: 0.55,
-      sheen: 0.15,
-      sheenRoughness: 0.6,
-      sheenColor: new THREE.Color("#ffffff"),
+      clearcoat: 0.05,
+      clearcoatRoughness: 0.6,
+      sheen: 0.3,
+      sheenRoughness: 0.55,
+      sheenColor: new THREE.Color("#ffd9c2"),
+      envMapIntensity: 0.25,
     });
     const initialGeometries = buildBodyGeometries(data, initial);
     const bodyMesh = new THREE.Mesh(initialGeometries.body, bodyMaterial);
@@ -349,12 +487,14 @@ export default function BodyViewer({
       }
     }
 
-    // Cabelo branco liso, sem textura e sem cor
+    // Cabelo com textura real (fios com transparência)
     const hairMaterial = new THREE.MeshStandardMaterial({
-      color: new THREE.Color("#f4f3f0"),
-      roughness: 0.8,
+      color: new THREE.Color("#ffffff"),
+      roughness: 0.58,
       metalness: 0,
       side: THREE.DoubleSide,
+      alphaTest: 0.25,
+      envMapIntensity: 0.5,
     });
     const hairMesh = new THREE.Mesh(initialGeometries.hair, hairMaterial);
     hairMesh.name = "hair";
@@ -363,9 +503,10 @@ export default function BodyViewer({
 
     const eyeMaterial = new THREE.MeshStandardMaterial({
       color: new THREE.Color("#ffffff"),
-      roughness: 0.25,
+      roughness: 0.2,
       metalness: 0,
       alphaTest: 0.5,
+      envMapIntensity: 0.7,
     });
     const eyeMesh = new THREE.Mesh(eyeGeometry(initialGeometries.eyes), eyeMaterial);
     eyeMesh.name = "eyes";
@@ -376,9 +517,24 @@ export default function BodyViewer({
     const decalGroup = new THREE.Group();
     scene.add(decalGroup);
 
-    // Textura dos olhos (MakeHuman CC0)
+    // Texturas (pele, cabelo e olhos — todas CC0 do MakeHuman)
+    loadTexture(skinUrl(initial.gender))
+      .then((tex) => {
+        if (sceneRefs.current?.bodyMaterial !== bodyMaterial) return;
+        bodyMaterial.map = tex;
+        bodyMaterial.needsUpdate = true;
+      })
+      .catch(() => {});
+    loadTexture(hairUrl(initial.gender))
+      .then((tex) => {
+        if (sceneRefs.current?.hairMaterial !== hairMaterial) return;
+        hairMaterial.map = tex;
+        hairMaterial.needsUpdate = true;
+      })
+      .catch(() => {});
     loadTexture("/models/eye-brown.png")
       .then((tex) => {
+        if (sceneRefs.current?.eyeMaterial !== eyeMaterial) return;
         eyeMaterial.map = tex;
         eyeMaterial.needsUpdate = true;
       })
@@ -396,6 +552,9 @@ export default function BodyViewer({
       eyeMesh,
       eyeMaterial,
       floor,
+      shadow,
+      backdrop,
+      envTexture,
       decalGroup,
     };
 
@@ -432,12 +591,48 @@ export default function BodyViewer({
         const view = tattooView(bodyMesh.geometry as THREE.BufferGeometry, t);
         if (view) tweenTo(view.target, view.position);
       },
-      exportPng() {
-        renderer.render(scene, camera);
+      exportPng(opts?: ExportPngOptions) {
+        const width = Math.max(512, Math.min(4096, Math.round(opts?.width ?? 2048)));
+        const transparent = opts?.transparent ?? false;
+        const cssW = container.clientWidth || 640;
+        const cssH = container.clientHeight || 560;
+        const height = Math.max(1, Math.round((width * cssH) / cssW));
+        const prevPR = renderer.getPixelRatio();
+        const prevAspect = camera.aspect;
+        const prevBackground = scene.background;
+        const prevClearAlpha = renderer.getClearAlpha();
+        const prevFog = scene.fog;
+        const prevFloor = floor.visible;
+        const prevShadow = shadow.visible;
+        const prevShadowMap = hairMesh.visible;
         try {
+          renderer.setPixelRatio(1);
+          renderer.setSize(width, height, false);
+          camera.aspect = width / height;
+          camera.updateProjectionMatrix();
+          if (transparent) {
+            scene.background = null;
+            scene.fog = null;
+            floor.visible = false;
+            shadow.visible = false;
+            renderer.setClearColor(0x000000, 0);
+          }
+          renderer.render(scene, camera);
           return renderer.domElement.toDataURL("image/png");
         } catch {
           return null;
+        } finally {
+          scene.background = prevBackground;
+          scene.fog = prevFog;
+          floor.visible = prevFloor;
+          shadow.visible = prevShadow;
+          hairMesh.visible = prevShadowMap;
+          renderer.setClearColor(0x000000, prevClearAlpha);
+          renderer.setPixelRatio(prevPR);
+          renderer.setSize(cssW, cssH, false);
+          camera.aspect = prevAspect;
+          camera.updateProjectionMatrix();
+          renderer.render(scene, camera);
         }
       },
     };
@@ -527,6 +722,7 @@ export default function BodyViewer({
       (shadow.material as THREE.MeshBasicMaterial).map?.dispose();
       (shadow.material as THREE.Material).dispose();
       backdrop.dispose();
+      envTexture.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
       sceneRefs.current = null;
@@ -551,6 +747,32 @@ export default function BodyViewer({
     return () => window.clearTimeout(timer);
   }, [bodyKey, data]);
 
+  /* Tom de pele, textura de pele e cabelo conforme gênero */
+  useEffect(() => {
+    const refs = sceneRefs.current;
+    if (!refs || !data) return;
+    const gender = body.gender;
+    const gain = skinGain(gender, body.skinTone);
+    refs.bodyMaterial.color.setRGB(gain.r, gain.g, gain.b);
+    const skinPromise = loadTexture(skinUrl(gender));
+    const hairPromise = loadTexture(hairUrl(gender));
+    let alive = true;
+    Promise.allSettled([skinPromise, hairPromise]).then(([skin, hair]) => {
+      if (!alive || sceneRefs.current !== refs || bodyRef.current.gender !== gender) return;
+      if (skin.status === "fulfilled" && refs.bodyMaterial.map !== skin.value) {
+        refs.bodyMaterial.map = skin.value;
+        refs.bodyMaterial.needsUpdate = true;
+      }
+      if (hair.status === "fulfilled" && refs.hairMaterial.map !== hair.value) {
+        refs.hairMaterial.map = hair.value;
+        refs.hairMaterial.needsUpdate = true;
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [body.gender, body.skinTone, data]);
+
   /* Reenquadra a câmera ao mudar gênero (a altura não mexe na câmera) */
   useEffect(() => {
     const refs = sceneRefs.current;
@@ -569,24 +791,41 @@ export default function BodyViewer({
     const timer = window.setTimeout(async () => {
       const { bodyMesh, decalGroup } = refs;
       const currentTattoos = tattoosRef.current.filter((t) => t.visible);
+      const selectedNow = selectedRef.current;
 
       let textures: (THREE.Texture | null)[] = [];
       try {
-        textures = await Promise.all(currentTattoos.map((t) => loadTexture(t.assetUrl).catch(() => null)));
+        textures = await Promise.all(
+          currentTattoos.map((t) => {
+            if (selectedNow === t.id) {
+              // Selecionada: mistura normal com brilho cobre, para destacar a camada ativa.
+              return loadTexture(t.assetUrl).catch(() => null);
+            }
+            return buildInkTexture(t.assetUrl, t.opacity).catch(() => null);
+          }),
+        );
       } catch {
         textures = currentTattoos.map(() => null);
       }
-      if (buildId !== decalBuildRef.current) return;
+      if (buildId !== decalBuildRef.current) {
+        textures.forEach((tex, i) => {
+          if (tex && currentTattoos[i]?.id !== selectedNow) tex.dispose();
+        });
+        return;
+      }
 
-      // Limpa decalques antigos
+      // Limpa decalques antigos (e texturas de tinta próprias de cada rebuild)
       for (const child of [...decalGroup.children]) {
         decalGroup.remove(child);
         const mesh = child as THREE.Mesh;
         mesh.geometry.dispose();
-        (mesh.material as THREE.Material).dispose();
+        const oldMat = mesh.material as THREE.MeshStandardMaterial;
+        if (mesh.userData.ownTexture) oldMat.map?.dispose();
+        oldMat.dispose();
       }
 
       const geo = bodyMesh.geometry as THREE.BufferGeometry;
+      const padFactor = 1 - 2 * INK_PAD;
       currentTattoos.forEach((t, idx) => {
         const tex = textures[idx];
         if (!tex) return;
@@ -607,11 +846,15 @@ export default function BodyViewer({
 
         const w = Math.max(0.5, t.widthCm) / 100;
         const h = Math.max(0.5, t.heightCm) / 100;
-        const depth = Math.max(0.05, Math.min(0.085, Math.max(w, h) * 0.38));
+        // Caixa de projeção maior que a arte (1,6× + margem) para a tatuagem acompanhar
+        // a curva do braço/perna sem ser cortada nas laterais.
+        const boxW = (w * INK_WRAP) / padFactor;
+        const boxH = (h * INK_WRAP) / padFactor;
+        const depth = Math.max(0.12, Math.max(w, h) * 1.1);
 
         let decalGeo: THREE.BufferGeometry;
         try {
-          decalGeo = new DecalGeometry(bodyMesh, anchor.position, euler, new THREE.Vector3(w, h, depth));
+          decalGeo = new DecalGeometry(bodyMesh, anchor.position, euler, new THREE.Vector3(boxW, boxH, depth));
         } catch {
           return;
         }
@@ -620,23 +863,47 @@ export default function BodyViewer({
           return;
         }
 
-        const mat = new THREE.MeshStandardMaterial({
-          map: tex,
-          transparent: true,
-          opacity: Math.min(1, Math.max(0.05, t.opacity)),
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -4,
-          polygonOffsetUnits: -4,
-          roughness: 0.85,
-          metalness: 0,
-        });
-        if (selectedRef.current === t.id) {
-          mat.emissive = new THREE.Color("#e0a35a");
-          mat.emissiveMap = tex;
-          mat.emissiveIntensity = 0.14;
+        const isSelected = selectedNow === t.id;
+        let mat: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial;
+        if (isSelected) {
+          // Textura original (com alpha) sobre a caixa aumentada: repete na mesma proporção da arte.
+          tex.wrapS = THREE.ClampToEdgeWrapping;
+          tex.wrapT = THREE.ClampToEdgeWrapping;
+          const rep = INK_WRAP / padFactor;
+          tex.repeat.set(rep, rep);
+          tex.offset.set((1 - rep) / 2, (1 - rep) / 2);
+          tex.needsUpdate = true;
+          mat = new THREE.MeshStandardMaterial({
+            map: tex,
+            transparent: true,
+            opacity: Math.min(1, Math.max(0.05, t.opacity)),
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -4,
+            polygonOffsetUnits: -4,
+            roughness: 0.85,
+            metalness: 0,
+            emissive: new THREE.Color("#e0a35a"),
+            emissiveMap: tex,
+            emissiveIntensity: 0.14,
+          });
+        } else {
+          // Tinta multiplicada pela pele: o branco da arte não muda a pele; a tinta escurece sombra e poros.
+          // Material sem luz (Basic): o branco do fundo é exatamente 1.0 e não clareia a pele.
+          mat = new THREE.MeshBasicMaterial({
+            map: tex,
+            transparent: true,
+            opacity: 1,
+            blending: THREE.MultiplyBlending,
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -4,
+            polygonOffsetUnits: -4,
+            toneMapped: false,
+          });
         }
         const mesh = new THREE.Mesh(decalGeo, mat);
+        mesh.userData.ownTexture = !isSelected;
         mesh.renderOrder = 2;
         mesh.raycast = () => {};
         decalGroup.add(mesh);

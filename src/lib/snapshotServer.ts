@@ -146,10 +146,11 @@ export async function buildQuoteSnapshot(args: {
     });
   }
 
+  const firstName = (clientName || "Cliente").trim().split(/\s+/)[0] || "Cliente";
   return {
     version: 1,
     studio: { name: studio.name, whatsapp: studio.whatsapp },
-    client: { name: clientName || "Cliente" },
+    client: { name: firstName },
     projectName: project.name,
     body: normalizeBody({
       gender: project.bodyGender as "male" | "female",
@@ -171,7 +172,6 @@ export async function buildQuoteSnapshot(args: {
       notes: quote.notes,
       validUntil: quote.validUntil,
       price: quote.price,
-      hourlyRate: quote.hourlyRate,
       currency: "BRL",
     },
     createdAt: new Date().toISOString(),

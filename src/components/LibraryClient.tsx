@@ -18,8 +18,72 @@ const DEFAULT_CATEGORIES = ["Fine line", "Blackwork", "Realismo", "Minimalista",
 const MAX_SIDE = 2048;
 const MAX_BYTES = 10 * 1024 * 1024;
 
+/**
+ * Remove o fundo branco de JPG apenas onde o branco está conectado à borda
+ * (preenchimento por inundação). Assim detalhes claros dentro do desenho —
+ * olhos, pétalas, áreas do traço — não são apagados.
+ */
+function removeWhiteBackground(data: Uint8ClampedArray, width: number, height: number) {
+  const T = 232;
+  const total = width * height;
+  const bg = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let head = 0;
+  let tail = 0;
+  const isWhite = (idx: number) => {
+    const o = idx * 4;
+    return data[o + 3] > 0 && Math.min(data[o], data[o + 1], data[o + 2]) >= T;
+  };
+  const push = (idx: number) => {
+    if (bg[idx] || !isWhite(idx)) return;
+    bg[idx] = 1;
+    queue[tail++] = idx;
+  };
+  for (let x = 0; x < width; x++) {
+    push(x);
+    push((height - 1) * width + x);
+  }
+  for (let y = 0; y < height; y++) {
+    push(y * width);
+    push(y * width + width - 1);
+  }
+  while (head < tail) {
+    const idx = queue[head++];
+    const x = idx % width;
+    const y = (idx - x) / width;
+    if (x > 0) push(idx - 1);
+    if (x < width - 1) push(idx + 1);
+    if (y > 0) push(idx - width);
+    if (y < height - 1) push(idx + width);
+  }
+  for (let idx = 0; idx < total; idx++) {
+    if (bg[idx]) {
+      data[idx * 4 + 3] = 0;
+      continue;
+    }
+    const o = idx * 4;
+    if (data[o + 3] === 0) continue;
+    const min = Math.min(data[o], data[o + 1], data[o + 2]);
+    if (min <= 200) continue;
+    const x = idx % width;
+    const y = (idx - x) / width;
+    const touchesBg =
+      (x > 0 && bg[idx - 1]) ||
+      (x < width - 1 && bg[idx + 1]) ||
+      (y > 0 && bg[idx - width]) ||
+      (y < height - 1 && bg[idx + width]);
+    if (touchesBg) {
+      data[o + 3] = Math.max(0, Math.min(255, Math.round(255 * ((T - min) / (T - 200)))));
+    }
+  }
+}
+
 async function processImage(file: File): Promise<{ blob: Blob; width: number; height: number }> {
   const bitmap = await createImageBitmap(file);
+  if (bitmap.width < 128 || bitmap.height < 128) {
+    bitmap.close();
+    throw new Error("Imagem muito pequena: use pelo menos 128 px no menor lado.");
+  }
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * scale));
   const height = Math.max(1, Math.round(bitmap.height * scale));
@@ -28,20 +92,14 @@ async function processImage(file: File): Promise<{ blob: Blob; width: number; he
   canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Seu navegador não permitiu processar a imagem.");
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
   ctx.drawImage(bitmap, 0, 0, width, height);
 
   if (file.type === "image/jpeg") {
-    // Remoção simples de fundo branco por limiar de cor (JPG não tem transparência).
+    // JPG não tem transparência: remove o branco conectado à borda e suaviza a franja.
     const img = ctx.getImageData(0, 0, width, height);
-    const data = img.data;
-    for (let i = 0; i < data.length; i += 4) {
-      const min = Math.min(data[i], data[i + 1], data[i + 2]);
-      if (min >= 236) {
-        data[i + 3] = 0;
-      } else if (min > 205) {
-        data[i + 3] = Math.round(255 * ((236 - min) / 31));
-      }
-    }
+    removeWhiteBackground(img.data, width, height);
     ctx.putImageData(img, 0, 0);
   }
 
@@ -100,12 +158,16 @@ export default function LibraryClient({
       setPreview(null);
       return;
     }
-    if (!["image/png", "image/jpeg"].includes(f.type)) {
-      setError("Formato aceito: PNG ou JPG.");
+    if (!["image/png", "image/jpeg", "image/svg+xml"].includes(f.type)) {
+      setError("Formato aceito: PNG, JPG ou SVG.");
       return;
     }
     if (f.size > MAX_BYTES) {
       setError("O arquivo passa de 10 MB.");
+      return;
+    }
+    if (f.type === "image/svg+xml" && f.size > 1024 * 1024) {
+      setError("SVG limitado a 1 MB. Exporte em PNG se for maior.");
       return;
     }
     setFile(f);
@@ -116,16 +178,26 @@ export default function LibraryClient({
   async function upload(e: React.FormEvent) {
     e.preventDefault();
     if (!file) {
-      setError("Selecione um arquivo PNG ou JPG.");
+      setError("Selecione um arquivo PNG, JPG ou SVG.");
       return;
     }
     setUploading(true);
     setError("");
     setMessage("");
     try {
-      const { blob, width, height } = await processImage(file);
+      let blob: Blob;
+      let width = 0;
+      let height = 0;
+      if (file.type === "image/svg+xml") {
+        blob = file;
+      } else {
+        const processed = await processImage(file);
+        blob = processed.blob;
+        width = processed.width;
+        height = processed.height;
+      }
       const form = new FormData();
-      form.append("file", new File([blob], "desenho.png", { type: "image/png" }));
+      form.append("file", new File([blob], file.type === "image/svg+xml" ? "desenho.svg" : "desenho.png", { type: file.type }));
       form.append("name", name.trim() || "Desenho sem nome");
       form.append("category", category || "Sem categoria");
       form.append("width", String(width));
@@ -135,8 +207,10 @@ export default function LibraryClient({
       if (!res.ok) throw new Error(data.error || "Falha no upload.");
       setMessage(
         file.type === "image/jpeg"
-          ? "Desenho salvo. O fundo branco foi removido por limiar — confira as bordas."
-          : "Desenho salvo na biblioteca.",
+          ? "Desenho salvo. O fundo branco conectado à borda foi removido — confira as bordas."
+          : file.type === "image/svg+xml"
+            ? "SVG convertido em PNG transparente em alta resolução e salvo."
+            : "Desenho salvo na biblioteca.",
       );
       setFile(null);
       setPreview(null);
@@ -195,15 +269,15 @@ export default function LibraryClient({
           ) : (
             <>
               <span className="font-display text-2xl text-copper">+</span>
-              <span className="mt-1 text-sm text-cream">Enviar PNG ou JPG</span>
-              <span className="mt-1 text-xs text-muted">até 10 MB · maior lado em 2.048 px</span>
+              <span className="mt-1 text-sm text-cream">Enviar PNG, JPG ou SVG</span>
+              <span className="mt-1 text-xs text-muted">até 10 MB · mínimo 128 px · SVG vira PNG 2.048 px</span>
             </>
           )}
           <input
             ref={fileRef}
             id="asset-file"
             type="file"
-            accept="image/png,image/jpeg"
+            accept="image/png,image/jpeg,image/svg+xml"
             className="sr-only"
             onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
           />
@@ -246,7 +320,7 @@ export default function LibraryClient({
               {uploading ? "Enviando..." : "Salvar na biblioteca"}
             </button>
             <p className="text-xs leading-relaxed text-muted">
-              PNG transparente é o formato ideal. Em JPG, o fundo branco é removido por limiar de cor.
+              PNG transparente é o formato ideal. Em JPG, o fundo branco ligado à borda é removido. SVG é vetorizado em PNG transparente.
             </p>
           </div>
           {error && <p className="text-sm text-red-300 sm:col-span-2">{error}</p>}

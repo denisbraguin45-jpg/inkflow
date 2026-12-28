@@ -87,9 +87,19 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
   // O link de demonstração não pode ser revogado e tem validade distante.
   if (demo) snapshot.quote.validUntil = DEMO_VALID_UNTIL;
 
+  // Enxuga o snapshot antes de enviar ao navegador: só o primeiro nome do cliente,
+  // sem taxa horária interna nem IDs de arquivos do estúdio.
+  const { hourlyRate: _hourlyRate, ...safeQuote } = snapshot.quote;
+  const safeSnapshot: QuoteSnapshot = {
+    ...snapshot,
+    client: { name: snapshot.client.name.trim().split(/\s+/)[0] || "Cliente" },
+    quote: safeQuote,
+    tattoos: snapshot.tattoos.map(({ assetId: _assetId, ...t }) => t),
+  };
+
   return (
     <ClientProposal
-      snapshot={snapshot}
+      snapshot={safeSnapshot}
       token={token}
       initialStatus={demo ? "SENT" : quote.status}
       initialMessage={demo ? "" : (quote.changeMessage ?? "")}

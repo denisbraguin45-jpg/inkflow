@@ -1,6 +1,29 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { appBaseUrl } from "@/lib/baseUrl";
 import { SiteFooter, SiteHeader } from "@/components/public/SiteChrome";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "INKFLOW — a tatuagem antes da agulha",
+    description:
+      "Simulador 3D de tatuagem para estúdios: veja o desenho no corpo em centímetros e envie um link interativo para o cliente aprovar.",
+    url: appBaseUrl(),
+    siteName: "INKFLOW",
+    locale: "pt_BR",
+    type: "website",
+    images: [{ url: "/landing/hero.png", width: 880, height: 1184, alt: "Simulador 3D do INKFLOW" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "INKFLOW — a tatuagem antes da agulha",
+    description:
+      "Simulador 3D de tatuagem para estúdios: veja o desenho no corpo em centímetros e envie um link interativo para o cliente aprovar.",
+    images: ["/landing/hero.png"],
+  },
+};
 
 const FEATURES = [
   {
@@ -47,7 +70,7 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen overflow-hidden">
       <SiteHeader />
-
+      <main>
       {/* Hero */}
       <section className="relative isolate">
         <div
@@ -314,6 +337,7 @@ export default function LandingPage() {
         </div>
       </section>
 
+      </main>
       <SiteFooter />
     </div>
   );

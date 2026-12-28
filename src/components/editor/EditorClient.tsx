@@ -8,6 +8,7 @@ import { StatusPill } from "@/components/ui";
 import {
   BODY_PRESETS,
   HEIGHT_RANGE,
+  SKIN_TONES,
   normalizeBody,
   type BodyParams,
   type BodyPreset,
@@ -210,15 +211,15 @@ export default function EditorClient({
     viewerApi.current?.focusTattoo(focus);
   }
 
-  function exportPng() {
-    const url = viewerApi.current?.exportPng();
+  function exportPng(transparent = false) {
+    const url = viewerApi.current?.exportPng({ width: 2048, transparent });
     if (!url) {
       setError("Não foi possível exportar a imagem.");
       return;
     }
     const a = document.createElement("a");
     a.href = url;
-    a.download = `inkflow-${slugify(store.name)}.png`;
+    a.download = `inkflow-${slugify(store.name)}${transparent ? "-sem-fundo" : ""}.png`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -355,8 +356,16 @@ export default function EditorClient({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={exportPng} className="btn text-xs sm:text-sm">
+          <button type="button" onClick={() => exportPng(false)} className="btn text-xs sm:text-sm">
             Exportar PNG
+          </button>
+          <button
+            type="button"
+            onClick={() => exportPng(true)}
+            className="btn-ghost px-2 text-xs text-muted hover:text-cream sm:text-sm"
+            title="PNG em alta resolução com fundo transparente (só corpo e tatuagem)"
+          >
+            PNG sem fundo
           </button>
           <button type="button" onClick={() => saveProject()} disabled={saving || readOnly} className="btn text-xs sm:text-sm">
             {saving ? "Salvando..." : "Salvar projeto"}
@@ -415,6 +424,31 @@ export default function EditorClient({
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className="mt-4">
+              <p className="label">Tom de pele</p>
+              <div className="flex flex-wrap gap-2">
+                {SKIN_TONES.map((tone) => (
+                  <button
+                    key={tone.id}
+                    type="button"
+                    onClick={() => setBodyPatch({ skinTone: tone.id })}
+                    aria-label={`Tom de pele ${tone.label}`}
+                    aria-pressed={body.skinTone === tone.id}
+                    title={tone.label}
+                    className={`h-8 w-8 rounded-full border-2 transition ${
+                      body.skinTone === tone.id
+                        ? "border-copper ring-2 ring-copper/30"
+                        : "border-line hover:border-line2"
+                    }`}
+                    style={{ backgroundColor: tone.hex }}
+                  />
+                ))}
+              </div>
+              <p className="mt-1.5 text-[11px] text-muted">
+                {SKIN_TONES.find((t) => t.id === body.skinTone)?.label ?? "Clara"}
+              </p>
             </div>
 
             <div className="mt-4">
@@ -493,7 +527,7 @@ export default function EditorClient({
                 />
               </div>
               <p className="text-[11px] leading-relaxed text-muted">
-                Escultura 3D com morphs reais de gênero, massa e musculatura. Os decalques ficam presos aos triângulos da malha e acompanham cada mudança.
+                Corpo 3D com pele realista, tom de pele, texturas e morphs de gênero, massa e musculatura. As tatuagens ficam presas à malha e acompanham cada mudança.
               </p>
             </div>
           </section>
@@ -548,7 +582,7 @@ export default function EditorClient({
                 </div>
               ) : (
                 <div className="rounded-full border border-line bg-base/75 px-3 py-1.5 text-[11px] text-muted backdrop-blur">
-                  Arraste para girar · role para zoom · botão direito move
+                  Arraste para girar · role ou use 2 dedos para zoom
                 </div>
               )}
             </div>
