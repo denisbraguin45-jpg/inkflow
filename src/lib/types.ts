@@ -63,4 +63,6 @@ export interface AssetLite {
   mime: string;
   width: number;
   height: number;
+  /** URL própria quando o desenho ainda não foi copiado para a biblioteca do estúdio (modelos prontos). */
+  url?: string;
 }

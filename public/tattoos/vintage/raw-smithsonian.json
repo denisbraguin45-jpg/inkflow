@@ -1,0 +1,79 @@
+[
+  {
+    "id": "navio-vela",
+    "file": "navio-vela.png",
+    "sheet": "SAAM-1998.84.50A",
+    "width": 440,
+    "height": 863
+  },
+  {
+    "id": "aguia-ancora",
+    "file": "aguia-ancora.png",
+    "sheet": "SAAM-1998.84.50A",
+    "width": 680,
+    "height": 824
+  },
+  {
+    "id": "rosa-old-school",
+    "file": "rosa-old-school.png",
+    "sheet": "SAAM-1998.84.50C",
+    "width": 575,
+    "height": 864
+  },
+  {
+    "id": "borboleta-vermelha",
+    "file": "borboleta-vermelha.png",
+    "sheet": "SAAM-1998.84.50C",
+    "width": 591,
+    "height": 463
+  },
+  {
+    "id": "andorinha-friends",
+    "file": "andorinha-friends.png",
+    "sheet": "SAAM-1998.84.50C",
+    "width": 589,
+    "height": 732
+  },
+  {
+    "id": "cruz-pai",
+    "file": "cruz-pai.png",
+    "sheet": "SAAM-1998.84.50C",
+    "width": 426,
+    "height": 548
+  },
+  {
+    "id": "rosto-glamour",
+    "file": "rosto-glamour.png",
+    "sheet": "SAAM-1998.84.50E",
+    "width": 839,
+    "height": 1456
+  },
+  {
+    "id": "coracao-escudo",
+    "file": "coracao-escudo.png",
+    "sheet": "SAAM-1998.84.50E",
+    "width": 408,
+    "height": 472
+  },
+  {
+    "id": "ancora-usn",
+    "file": "ancora-usn.png",
+    "sheet": "SAAM-1998.84.50E",
+    "width": 599,
+    "height": 763
+  },
+  {
+    "id": "cavalo-old-school",
+    "file": "cavalo-old-school.png",
+    "sheet": "SAAM-1998.84.50F",
+    "width": 781,
+    "height": 590
+  },
+  {
+    "id": "aguia-uniao",
+    "file": "aguia-uniao.png",
+    "sheet": "SAAM-1998.84.50D",
+    "width": 598,
+    "height": 232
+  }
+]

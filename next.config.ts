@@ -25,6 +25,8 @@ const nextConfig: NextConfig = {
   // Garante que o client e o engine gerados do Prisma entrem no bundle das funções na Vercel.
   outputFileTracingIncludes: {
     "/**/*": ["./src/generated/prisma/**/*"],
+    // Rotas que leem os modelos prontos do disco (public/tattoos) na Vercel.
+    "/api/**/*": ["./src/generated/prisma/**/*", "./public/tattoos/**/*"],
   },
   // Cabeçalhos de segurança e cache para todos os arquivos públicos.
   async headers() {
@@ -47,6 +49,10 @@ const nextConfig: NextConfig = {
       {
         source: "/landing/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
+      },
+      {
+        source: "/tattoos/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" }],
       },
     ];
   },

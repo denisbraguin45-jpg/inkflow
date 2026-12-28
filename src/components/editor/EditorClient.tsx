@@ -48,6 +48,7 @@ interface Props {
   };
   clients: { id: string; name: string; whatsapp: string }[];
   assets: AssetLite[];
+  starterAssets: AssetLite[];
   settings: PriceSettingsData;
   studioName: string;
   studioWhatsapp: string;
@@ -82,6 +83,7 @@ export default function EditorClient({
   project,
   clients,
   assets,
+  starterAssets,
   settings,
   studioName,
   baseUrl,
@@ -121,6 +123,7 @@ export default function EditorClient({
   const [copied, setCopied] = useState(false);
   const [activeRegion, setActiveRegion] = useState<string | null>(null);
   const [tab, setTab] = useState<"corpo" | "desenhos" | "orcamento">("corpo");
+  const [starterCat, setStarterCat] = useState("Todos");
 
   useEffect(() => {
     useEditorStore.getState().init({
@@ -132,6 +135,15 @@ export default function EditorClient({
     });
     setReady(true);
   }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const starterCats = useMemo(
+    () => ["Todos", ...Array.from(new Set(starterAssets.map((a) => a.category)))],
+    [starterAssets],
+  );
+  const starterFiltered = useMemo(
+    () => (starterCat === "Todos" ? starterAssets : starterAssets.filter((a) => a.category === starterCat)),
+    [starterAssets, starterCat],
+  );
 
   const styleKeys = useMemo(() => {
     const keys = Object.keys(settings.styles);
@@ -639,7 +651,7 @@ export default function EditorClient({
                 <Link href="/app/library" className="text-copper underline">
                   Envie um PNG transparente
                 </Link>{" "}
-                para começar.
+                ou use um modelo pronto abaixo.
               </p>
             ) : (
               <>
@@ -660,7 +672,7 @@ export default function EditorClient({
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={`/api/assets/${a.id}/file`}
+                        src={a.url ?? `/api/assets/${a.id}/file`}
                         alt={a.name}
                         className="max-h-14 max-w-full object-contain"
                         loading="lazy"
@@ -670,6 +682,59 @@ export default function EditorClient({
                   ))}
                 </div>
               </>
+            )}
+
+            {starterAssets.length > 0 && (
+              <div className="mt-4 border-t border-line pt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display text-sm text-cream">Modelos prontos</h3>
+                  <span className="text-[10px] text-muted">{starterAssets.length} artes · CC0</span>
+                </div>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+                  Escolha um modelo e clique no corpo. Ao salvar o projeto, ele entra na sua biblioteca.
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {starterCats.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setStarterCat(c)}
+                      className={`rounded-full border px-2 py-0.5 text-[10px] transition ${
+                        starterCat === c
+                          ? "border-copper/60 bg-copper/15 text-copper"
+                          : "border-line bg-panel text-muted hover:text-cream"
+                      }`}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-2 grid max-h-60 grid-cols-4 gap-2 overflow-y-auto pr-1">
+                  {starterFiltered.map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => pickArmed(a)}
+                      title={a.name}
+                      aria-pressed={armed?.id === a.id}
+                      className={`flex aspect-square flex-col items-center justify-center rounded-xl border p-1.5 transition ${
+                        armed?.id === a.id
+                          ? "border-copper bg-copper/15"
+                          : "border-line bg-[#f3eee6] hover:border-line2"
+                      }`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={a.url ?? `/api/assets/${a.id}/file`}
+                        alt={a.name}
+                        className="max-h-14 max-w-full object-contain"
+                        loading="lazy"
+                      />
+                      <span className="mt-1 w-full truncate text-center text-[10px] text-muted">{a.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
           </section>
 

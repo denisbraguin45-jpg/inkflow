@@ -2,6 +2,7 @@ import { requireStudio } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { isDemoEmail } from "@/lib/demo";
 import { planFor } from "@/lib/plans";
+import { starterAssetLites } from "@/lib/starterTattoos";
 import LibraryClient from "@/components/LibraryClient";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +42,7 @@ export default async function LibraryPage() {
         }))}
         used={planCount}
         limit={plan.assets}
+        starterTattoos={starterAssetLites()}
         readOnly={isDemoEmail(user.email)}
       />
     </div>

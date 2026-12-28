@@ -94,7 +94,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       id: crypto.randomUUID(),
       assetId: asset.id,
       assetName: asset.name,
-      assetUrl: `/api/assets/${asset.id}/file`,
+      assetUrl: asset.url ?? `/api/assets/${asset.id}/file`,
       sortOrder: nextOrder(state.tattoos),
       faceIndex: anchor.faceIndex,
       baryU: anchor.u,

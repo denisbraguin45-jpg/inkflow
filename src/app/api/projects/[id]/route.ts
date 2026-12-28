@@ -4,6 +4,7 @@ import { normalizeBody } from "@/lib/bodyParams";
 import { prisma } from "@/lib/db";
 import { DEMO_READONLY_MESSAGE, isDemoEmail } from "@/lib/demo";
 import { MAX_TATTOOS_PER_PROJECT } from "@/lib/plans";
+import { ensureStarterAssetByAssetId } from "@/lib/starterAssets";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -55,7 +56,14 @@ export async function PUT(req: Request, { params }: Ctx) {
     ),
   ];
   const assets = await prisma.tattooAsset.findMany({ where: { studioId, id: { in: assetIds } } });
-  const assetMap = new Map(assets.map((a) => [a.id, a]));
+  const assetMap = new Map<string, { id: string; name: string }>(assets.map((a) => [a.id, a]));
+  // Modelos prontos (starter:slug) viram um desenho real do estúdio na primeira vez que o projeto é salvo.
+  for (const assetId of assetIds) {
+    if (assetId.startsWith("starter:") && !assetMap.has(assetId)) {
+      const materialized = await ensureStarterAssetByAssetId(studioId, assetId);
+      if (materialized) assetMap.set(assetId, materialized);
+    }
+  }
   const usedIds = new Set<string>();
 
   const tattoos: {

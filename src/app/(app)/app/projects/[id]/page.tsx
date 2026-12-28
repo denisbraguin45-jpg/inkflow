@@ -5,6 +5,7 @@ import { normalizeBody } from "@/lib/bodyParams";
 import { prisma } from "@/lib/db";
 import { isDemoEmail } from "@/lib/demo";
 import { settingsFromRow } from "@/lib/pricing";
+import { starterAssetLites } from "@/lib/starterTattoos";
 import EditorClient from "@/components/editor/EditorClient";
 import type { TattooData } from "@/lib/types";
 
@@ -80,6 +81,7 @@ export default async function ProjectEditorPage({ params }: { params: Promise<{ 
       }}
       clients={clients}
       assets={assets}
+      starterAssets={starterAssetLites()}
       settings={settings}
       studioName={studio.name}
       studioWhatsapp={studio.whatsapp}

@@ -110,15 +110,24 @@ async function processImage(file: File): Promise<{ blob: Blob; width: number; he
   return { blob, width, height };
 }
 
+interface StarterItem {
+  id: string;
+  name: string;
+  category: string;
+  url?: string;
+}
+
 export default function LibraryClient({
   assets,
   used,
   limit,
+  starterTattoos = [],
   readOnly = false,
 }: {
   assets: AssetItem[];
   used: number;
   limit: number;
+  starterTattoos?: StarterItem[];
   readOnly?: boolean;
 }) {
   const router = useRouter();
@@ -133,6 +142,8 @@ export default function LibraryClient({
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("Todos");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [starterFilter, setStarterFilter] = useState("Todos");
+  const [busyStarter, setBusyStarter] = useState<string | null>(null);
 
   const categories = useMemo(() => {
     const set = new Set<string>(DEFAULT_CATEGORIES);
@@ -149,6 +160,41 @@ export default function LibraryClient({
       return matchText && matchCat;
     });
   }, [assets, search, filter]);
+
+  const starterCategories = useMemo(
+    () => ["Todos", ...Array.from(new Set(starterTattoos.map((s) => s.category)))],
+    [starterTattoos],
+  );
+  const starterFiltered = useMemo(
+    () => (starterFilter === "Todos" ? starterTattoos : starterTattoos.filter((s) => s.category === starterFilter)),
+    [starterTattoos, starterFilter],
+  );
+  const assetKeys = useMemo(() => new Set(assets.map((a) => `${a.category}\u0000${a.name}`)), [assets]);
+
+  async function importStarter(slugs?: string[]) {
+    setBusyStarter(slugs && slugs.length === 1 ? slugs[0] : "all");
+    setError("");
+    setMessage("");
+    try {
+      const res = await fetch("/api/assets/starter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(slugs ? { slugs } : {}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Não foi possível adicionar os modelos.");
+      const parts: string[] = [];
+      if (data.added) parts.push(`${data.added} ${data.added === 1 ? "modelo adicionado" : "modelos adicionados"} à biblioteca.`);
+      if (data.skipped) parts.push(`${data.skipped} já ${data.skipped === 1 ? "estava" : "estavam"} na biblioteca.`);
+      if (data.limitReached) parts.push("Limite de desenhos do plano atingido.");
+      setMessage(parts.join(" ") || "Todos os modelos já estão na biblioteca.");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível adicionar os modelos.");
+    } finally {
+      setBusyStarter(null);
+    }
+  }
 
   function pickFile(f: File | null) {
     setError("");
@@ -327,6 +373,81 @@ export default function LibraryClient({
           {message && <p className="text-sm text-emerald-300 sm:col-span-2">{message}</p>}
         </div>
       </form>
+
+      {starterTattoos.length > 0 && (
+        <section className="card p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="font-display text-xl text-cream">Modelos prontos InkFlow</h2>
+              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
+                {starterTattoos.length} artes em domínio público (CC0): blackwork, fine line, minimalista, realismo e velha escola.
+                Adicione à sua biblioteca e use no corpo do modelo. {" "}
+                {readOnly
+                  ? "Na conta de demonstração, os modelos ficam disponíveis direto no editor."
+                  : "Cada modelo copiado conta como um desenho do plano."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => importStarter()}
+              disabled={readOnly || busyStarter !== null}
+              className="btn-primary shrink-0"
+            >
+              {busyStarter === "all" ? "Adicionando..." : "Adicionar todos"}
+            </button>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {starterCategories.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setStarterFilter(c)}
+                className={`rounded-full border px-3 py-1 text-xs transition ${
+                  starterFilter === c
+                    ? "border-copper/60 bg-copper/15 text-copper"
+                    : "border-line bg-panel text-muted hover:text-cream"
+                }`}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7">
+            {starterFiltered.map((s) => {
+              const inLibrary = assetKeys.has(`${s.category}\u0000${s.name}`);
+              return (
+                <div key={s.id} className="flex flex-col rounded-xl border border-line bg-panel2/50 p-2">
+                  <div className="flex aspect-square items-center justify-center rounded-lg bg-[#f3eee6] p-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={s.url}
+                      alt={s.name}
+                      loading="lazy"
+                      className="max-h-full max-w-full object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.15)]"
+                    />
+                  </div>
+                  <p className="mt-2 truncate text-xs font-medium text-cream" title={s.name}>
+                    {s.name}
+                  </p>
+                  <p className="text-[10px] text-muted">{s.category}</p>
+                  <button
+                    type="button"
+                    onClick={() => importStarter([s.id.replace(/^starter:/, "")])}
+                    disabled={readOnly || inLibrary || busyStarter !== null}
+                    className="mt-2 rounded-lg border border-line px-2 py-1.5 text-[11px] text-cream transition hover:border-copper/50 disabled:cursor-default disabled:border-transparent disabled:bg-transparent disabled:text-muted disabled:opacity-70"
+                  >
+                    {inLibrary
+                      ? "Na biblioteca"
+                      : busyStarter === s.id.replace(/^starter:/, "")
+                        ? "Adicionando..."
+                        : "Adicionar"}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <input
