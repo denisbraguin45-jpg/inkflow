@@ -58,6 +58,8 @@ interface Props {
   apiRef?: { current: ViewerApi | null };
   /** Abre a câmera já perto de uma tatuagem (usado na proposta do cliente). */
   initialFocus?: TattooFocus | null;
+  /** Vitrine da página inicial: gira devagar, sem zoom/pan e libera a rolagem vertical no toque. */
+  showcase?: boolean;
   className?: string;
 }
 
@@ -319,6 +321,7 @@ export default function BodyViewer({
   onBodyClick,
   apiRef,
   initialFocus = null,
+  showcase = false,
   className,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -338,6 +341,8 @@ export default function BodyViewer({
   placementRef.current = placementEnabled;
   const clickRef = useRef(onBodyClick);
   clickRef.current = onBodyClick;
+  const showcaseRef = useRef(showcase);
+  showcaseRef.current = showcase;
 
   const sceneRefs = useRef<{
     renderer: THREE.WebGLRenderer;
@@ -397,7 +402,7 @@ export default function BodyViewer({
     renderer.domElement.style.display = "block";
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
-    renderer.domElement.style.touchAction = "none";
+    renderer.domElement.style.touchAction = showcaseRef.current ? "pan-y" : "none";
     renderer.shadowMap.enabled = false;
     container.appendChild(renderer.domElement);
 
@@ -425,9 +430,14 @@ export default function BodyViewer({
     controls.minDistance = 0.15;
     controls.maxDistance = Math.max(5.5, cam.position[2] * 1.35);
     controls.maxPolarAngle = Math.PI * 0.96;
+    controls.autoRotate = showcaseRef.current;
+    controls.autoRotateSpeed = 1.4;
+    controls.enableZoom = !showcaseRef.current;
+    controls.enablePan = !showcaseRef.current;
     controls.update();
     controls.addEventListener("start", () => {
       tweenRef.current = null;
+      controls.autoRotate = false;
     });
 
     // Luzes suaves: o ambiente já dá luz difusa, então a chave e o contorno ficam mais leves.
@@ -586,10 +596,14 @@ export default function BodyViewer({
       resetCamera() {
         const c = defaultCamera(camera.aspect);
         tweenTo(new THREE.Vector3(...c.target), new THREE.Vector3(...c.position));
+        if (showcaseRef.current) controls.autoRotate = true;
       },
       focusTattoo(t: TattooFocus) {
         const view = tattooView(bodyMesh.geometry as THREE.BufferGeometry, t);
-        if (view) tweenTo(view.target, view.position);
+        if (view) {
+          controls.autoRotate = false;
+          tweenTo(view.target, view.position);
+        }
       },
       exportPng(opts?: ExportPngOptions) {
         const width = Math.max(512, Math.min(4096, Math.round(opts?.width ?? 2048)));

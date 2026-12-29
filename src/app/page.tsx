@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { appBaseUrl } from "@/lib/baseUrl";
 import { SiteFooter, SiteHeader } from "@/components/public/SiteChrome";
+import HeroShowcase from "@/components/public/HeroShowcase";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -129,36 +130,7 @@ export default function LandingPage() {
                   tempo real
                 </span>
               </div>
-              <div className="relative">
-                <Image
-                  src="/landing/hero.png"
-                  alt="Corpo 3D com tatuagem fine line no antebraço"
-                  width={880}
-                  height={1184}
-                  priority
-                  className="h-[470px] w-full object-cover object-top sm:h-[520px]"
-                />
-                <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-panel via-panel/70 to-transparent" />
-                <div className="absolute left-4 top-4 rounded-xl border border-white/10 bg-black/55 px-3 py-2 text-[11px] text-cream backdrop-blur">
-                  Antebraço direito · 8 × 12 cm
-                </div>
-                <div className="absolute right-4 top-4 flex items-center gap-1.5 rounded-full border border-copper/30 bg-black/55 px-3 py-1.5 text-[11px] text-copper backdrop-blur">
-                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-                    <path d="M4 8V5a1 1 0 0 1 1-1h3M20 8V5a1 1 0 0 0-1-1h-3M4 16v3a1 1 0 0 0 1 1h3M20 16v3a1 1 0 0 1-1 1h-3" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                  Realidade aumentada
-                </div>
-                <div className="absolute inset-x-4 bottom-4 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-panel/90 px-4 py-3 backdrop-blur">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium text-cream">Flor fine line</p>
-                    <p className="mt-0.5 text-[11px] text-muted">Aplicada sobre a pele em 3D</p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-copper px-2.5 py-1 text-[10px] font-semibold text-[#1a120a]">
-                    ao vivo
-                  </span>
-                </div>
-              </div>
+              <HeroShowcase />
             </div>
 
             <div className="absolute -left-4 bottom-24 hidden animate-float rounded-2xl border border-white/10 bg-panel/95 px-4 py-3 shadow-2xl backdrop-blur sm:block">
