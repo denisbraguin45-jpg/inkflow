@@ -299,12 +299,22 @@ export default function LibraryClient({
             </select>
           </div>
           <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
-            <button type="submit" disabled={uploading || !file || readOnly} className="btn-primary">
+            <button
+              type="submit"
+              disabled={uploading || !file || readOnly}
+              title={readOnly ? "Conta de demonstração: o envio fica bloqueado." : undefined}
+              className="btn-primary"
+            >
               {uploading ? "Enviando..." : "Salvar na biblioteca"}
             </button>
             <p className="text-xs leading-relaxed text-muted">
               O fundo branco ligado à borda é removido automaticamente em PNG, JPG e SVG. SVG é vetorizado em PNG transparente.
             </p>
+            {readOnly && (
+              <p className="w-full rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs leading-relaxed text-amber-200">
+                Você está na conta de demonstração (demo@inkflow.app), que é somente leitura. O envio fica bloqueado. Saia e entre com o e-mail do seu estúdio para salvar desenhos.
+              </p>
+            )}
           </div>
           {error && <p className="text-sm text-red-300 sm:col-span-2">{error}</p>}
           {message && <p className="text-sm text-emerald-300 sm:col-span-2">{message}</p>}
