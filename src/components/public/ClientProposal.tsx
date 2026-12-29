@@ -18,12 +18,15 @@ export default function ClientProposal({
   initialStatus,
   initialMessage,
   demo = false,
+  showcaseIds = null,
 }: {
   snapshot: QuoteSnapshot;
   token: string;
   initialStatus: string;
   initialMessage: string;
   demo?: boolean;
+  /** Na demonstração, só as artes em destaque viram atalhos de câmera (como na abertura do site). */
+  showcaseIds?: string[] | null;
 }) {
   const apiRef = useRef<ViewerApi | null>(null);
   const [status, setStatus] = useState(initialStatus);
@@ -74,7 +77,12 @@ export default function ClientProposal({
         })),
     [tattoosForViewer],
   );
-  const initialFocus: TattooFocus | null = focusList[0]?.focus ?? null;
+  const chips = useMemo(
+    () => (showcaseIds ? focusList.filter((item) => showcaseIds.includes(item.id)) : focusList),
+    [focusList, showcaseIds],
+  );
+  // A demonstração abre no corpo inteiro, igual à boneca da página inicial.
+  const initialFocus: TattooFocus | null = showcaseIds ? null : (focusList[0]?.focus ?? null);
 
   const waHref = snapshot.studio.whatsapp
     ? whatsappLink(
@@ -138,30 +146,53 @@ export default function ClientProposal({
                 initialFocus={initialFocus}
                 className="h-full w-full"
               />
-              <div className="pointer-events-none absolute left-3 right-3 top-3 flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => apiRef.current?.resetCamera()}
-                  className="pointer-events-auto rounded-full border border-copper/50 bg-base/85 px-3 py-1.5 text-xs font-medium text-copper backdrop-blur transition hover:bg-base"
-                >
-                  Corpo inteiro
-                </button>
-                {focusList.map((item) => (
+              {!showcaseIds && (
+                <div className="pointer-events-none absolute left-3 right-3 top-3 flex flex-wrap gap-1.5">
                   <button
-                    key={item.id}
                     type="button"
-                    onClick={() => apiRef.current?.focusTattoo(item.focus)}
-                    className="pointer-events-auto max-w-48 truncate rounded-full border border-line bg-base/85 px-3 py-1.5 text-xs text-cream backdrop-blur transition hover:border-copper/50"
+                    onClick={() => apiRef.current?.resetCamera()}
+                    className="pointer-events-auto rounded-full border border-copper/50 bg-base/85 px-3 py-1.5 text-xs font-medium text-copper backdrop-blur transition hover:bg-base"
                   >
-                    {item.name}
+                    Corpo inteiro
                   </button>
-                ))}
-              </div>
+                  {chips.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => apiRef.current?.focusTattoo(item.focus)}
+                      className="pointer-events-auto max-w-48 truncate rounded-full border border-line bg-base/85 px-3 py-1.5 text-xs text-cream backdrop-blur transition hover:border-copper/50"
+                    >
+                      {item.name}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-line bg-base/75 px-3 py-1.5 text-[11px] text-muted backdrop-blur">
                 Simulação em 3D · {snapshot.body.gender === "male" ? "corpo masculino" : "corpo feminino"} ·{" "}
                 {Math.round(snapshot.body.heightCm)} cm
               </div>
             </div>
+            {showcaseIds && (
+              <div className="flex flex-wrap gap-1.5 border-t border-line bg-panel px-3 py-3 sm:px-4">
+                <button
+                  type="button"
+                  onClick={() => apiRef.current?.resetCamera()}
+                  className="rounded-full border border-copper/50 bg-copper/10 px-3 py-1.5 text-[11px] font-medium text-copper transition hover:bg-copper/20"
+                >
+                  Corpo inteiro
+                </button>
+                {chips.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => apiRef.current?.focusTattoo(item.focus)}
+                    className="rounded-full border border-line bg-white/[0.03] px-3 py-1.5 text-[11px] font-medium text-cream transition hover:border-copper/50"
+                  >
+                    {item.name}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </section>
 

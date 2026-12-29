@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { appBaseUrl } from "@/lib/baseUrl";
 import { prisma } from "@/lib/db";
 import { DEMO_VALID_UNTIL, isDemoQuoteToken } from "@/lib/demo";
+import { normalizeBody } from "@/lib/bodyParams";
+import { LANDING_BODY, LANDING_TATTOOS } from "@/lib/landingTattoos";
 import type { QuoteSnapshot } from "@/lib/types";
 import ClientProposal from "@/components/public/ClientProposal";
 
@@ -97,6 +99,28 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
     tattoos: snapshot.tattoos.map(({ assetId: _assetId, ...t }) => t),
   };
 
+  // A proposta de demonstração mostra a mesma boneca da abertura do site, com as 14 artes.
+  if (demo) {
+    safeSnapshot.body = normalizeBody(LANDING_BODY);
+    safeSnapshot.tattoos = LANDING_TATTOOS.map((t, i) => ({
+      id: t.id,
+      assetName: t.name,
+      assetUrl: t.assetUrl,
+      sortOrder: i,
+      faceIndex: t.faceIndex,
+      baryU: t.baryU,
+      baryV: t.baryV,
+      baryW: t.baryW,
+      widthCm: t.widthCm,
+      heightCm: t.heightCm,
+      rotation: t.rotation,
+      tilt: t.tilt,
+      opacity: t.opacity,
+      visible: t.visible,
+    }));
+  }
+  const showcaseIds = demo ? LANDING_TATTOOS.filter((t) => t.featured).map((t) => t.id) : null;
+
   return (
     <ClientProposal
       snapshot={safeSnapshot}
@@ -104,6 +128,7 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
       initialStatus={demo ? "SENT" : quote.status}
       initialMessage={demo ? "" : (quote.changeMessage ?? "")}
       demo={demo}
+      showcaseIds={showcaseIds}
     />
   );
 }
