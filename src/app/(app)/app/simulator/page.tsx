@@ -6,14 +6,20 @@ import { prisma } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 /** O simulador 3D vive no editor do projeto: abre o projeto mais recente do estúdio. */
-export default async function SimulatorPage() {
+export default async function SimulatorPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ vitrine?: string | string[] }>;
+}) {
   const { studio } = await requireStudio();
+  const params = await searchParams;
+  const vitrine = (Array.isArray(params.vitrine) ? params.vitrine[0] : params.vitrine) === "1";
   const latest = await prisma.project.findFirst({
     where: { studioId: studio.id },
     orderBy: { updatedAt: "desc" },
     select: { id: true },
   });
-  if (latest) redirect(`/app/projects/${latest.id}`);
+  if (latest) redirect(`/app/projects/${latest.id}${vitrine ? "?vitrine=1" : ""}`);
 
   return (
     <div className="card px-6 py-14 text-center">

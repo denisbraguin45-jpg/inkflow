@@ -60,6 +60,22 @@ export function defaultCamera(aspect = 1): { target: [number, number, number]; p
   };
 }
 
+/**
+ * Câmera da vitrine da página inicial: mesmo enquadramento de corpo inteiro,
+ * mas com o corpo levantado na tela para os pés não ficarem atrás da barra
+ * de status nem dos atalhos abaixo do visualizador.
+ */
+export function showcaseCamera(aspect = 1): { target: [number, number, number]; position: [number, number, number] } {
+  const h = FRAME_HEIGHT_CM / 100;
+  const fitHeight = (h * 1.16) / (2 * TAN_HALF_FOV);
+  const fitWidth = (h * 0.72) / (2 * TAN_HALF_FOV * Math.max(0.25, aspect));
+  const d = Math.max(fitHeight, fitWidth);
+  return {
+    target: [0, h * 0.34, 0],
+    position: [0, h * 0.42, d],
+  };
+}
+
 export function regionLabel(id: string): string {
   return REGION_VIEWS.find((r) => r.id === id)?.label ?? id;
 }

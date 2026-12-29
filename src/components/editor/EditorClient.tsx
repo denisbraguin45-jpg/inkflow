@@ -741,7 +741,7 @@ export default function EditorClient({
           <section className={`card p-4 ${tab === "desenhos" ? "" : "hidden xl:block"}`}>
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg text-cream">Camadas</h2>
-              <span className="text-[11px] text-muted tabular-nums">{tattoos.length}/10</span>
+              <span className="text-[11px] text-muted tabular-nums">{tattoos.length}/{Math.max(10, tattoos.length)}</span>
             </div>
             {tattoos.length === 0 ? (
               <p className="mt-2 text-xs text-muted">Nenhuma tatuagem aplicada ainda.</p>
@@ -1225,7 +1225,7 @@ export default function EditorClient({
       <section className="card px-3 py-2.5">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-[16px] text-cream">Linha do tempo</h2>
-          <span className="text-[11px] text-muted tabular-nums">{tattoos.length}/10</span>
+          <span className="text-[11px] text-muted tabular-nums">{tattoos.length}/{Math.max(10, tattoos.length)}</span>
         </div>
         {tattoos.length === 0 ? (
           <p className="mt-2 text-xs text-muted">Nenhuma tatuagem na composição. Escolha um desenho e clique no corpo.</p>

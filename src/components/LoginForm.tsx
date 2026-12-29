@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-export default function LoginForm() {
+export default function LoginForm({ nextPath = null }: { nextPath?: string | null }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,7 +23,7 @@ export default function LoginForm() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Não foi possível entrar.");
-      router.replace(data.redirect || "/app");
+      router.replace(nextPath || data.redirect || "/app");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível entrar.");
@@ -38,7 +38,7 @@ export default function LoginForm() {
       const res = await fetch("/api/auth/demo", { method: "POST" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Não foi possível abrir a demonstração.");
-      router.replace("/app");
+      router.replace(nextPath || "/app");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível abrir a demonstração.");

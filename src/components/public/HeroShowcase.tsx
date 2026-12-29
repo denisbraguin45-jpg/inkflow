@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRef, useState } from "react";
 import type { ViewerApi } from "@/components/viewer/BodyViewer";
 import { LANDING_BODY, LANDING_TATTOOS, type LandingTattoo } from "@/lib/landingTattoos";
@@ -16,6 +17,8 @@ const BodyViewer = dynamic(() => import("@/components/viewer/BodyViewer"), {
 });
 
 const FEATURED = LANDING_TATTOOS.filter((t) => t.featured);
+/** Abre a mesma boneca no campo de edição do simulador (conta demo). */
+const SIMULATOR_HREF = `/login?next=${encodeURIComponent("/app/simulator?vitrine=1")}`;
 
 export default function HeroShowcase() {
   const apiRef = useRef<ViewerApi | null>(null);
@@ -56,48 +59,51 @@ export default function HeroShowcase() {
           Simulador 3D
         </div>
 
-        {/* Atalhos de câmera: cada um aproxima uma arte aplicada no corpo */}
-        <div className="absolute inset-x-4 bottom-[82px] flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <button
-            type="button"
-            onClick={() => focus(null)}
-            className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-medium backdrop-blur transition ${
-              active === null
-                ? "border-copper bg-copper text-[#1a120a]"
-                : "border-white/15 bg-black/55 text-cream hover:border-copper/60"
-            }`}
-          >
-            Corpo inteiro
-          </button>
-          {FEATURED.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => focus(t)}
-              className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-medium backdrop-blur transition ${
-                activeId === t.id
-                  ? "border-copper bg-copper text-[#1a120a]"
-                  : "border-white/15 bg-black/55 text-cream hover:border-copper/60"
-              }`}
-            >
-              {t.name}
-            </button>
-          ))}
-        </div>
-
-        <div className="pointer-events-none absolute inset-x-4 bottom-4 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-panel/90 px-4 py-3 backdrop-blur">
+        <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-panel/90 px-3 py-2.5 backdrop-blur">
           <div className="min-w-0">
             <p className="truncate text-xs font-medium text-cream">
-              {active ? active.name : "Modelos prontos InkFlow"}
+              {active ? active.name : "Boneca 3D · Modelos prontos InkFlow"}
             </p>
-            <p className="mt-0.5 text-[11px] text-muted">
-              {active ? `${active.widthCm} × ${active.heightCm} cm · aplique o seu no corpo` : "Gire a modelo e toque numa arte"}
+            <p className="mt-0.5 truncate text-[11px] text-muted">
+              {active ? `${active.widthCm} × ${active.heightCm} cm · aplique o seu no corpo` : "Arraste para girar · escolha uma arte"}
             </p>
           </div>
-          <span className="shrink-0 rounded-full bg-copper px-2.5 py-1 text-[10px] font-semibold text-[#1a120a]">
-            ao vivo
-          </span>
+          <Link
+            href={SIMULATOR_HREF}
+            className="pointer-events-auto shrink-0 rounded-full bg-copper px-2.5 py-1.5 text-[10px] font-semibold text-[#1a120a] transition hover:brightness-110"
+          >
+            Abrir no simulador
+          </Link>
         </div>
+      </div>
+
+      {/* Atalhos de câmera: fora do corpo, cada um aproxima uma arte aplicada */}
+      <div className="flex flex-wrap gap-1.5 border-t border-line bg-panel px-4 py-3">
+        <button
+          type="button"
+          onClick={() => focus(null)}
+          className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${
+            active === null
+              ? "border-copper bg-copper text-[#1a120a]"
+              : "border-line bg-white/[0.03] text-cream hover:border-copper/60"
+          }`}
+        >
+          Corpo inteiro
+        </button>
+        {FEATURED.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => focus(t)}
+            className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${
+              activeId === t.id
+                ? "border-copper bg-copper text-[#1a120a]"
+                : "border-line bg-white/[0.03] text-cream hover:border-copper/60"
+            }`}
+          >
+            {t.name}
+          </button>
+        ))}
       </div>
     </div>
   );

@@ -7,7 +7,7 @@ import { DecalGeometry } from "three/examples/jsm/geometries/DecalGeometry.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { skinHex, type BodyParams } from "@/lib/bodyParams";
 import type { BodyData } from "@/lib/bodyMorph";
-import { defaultCamera, REGION_SCALE_CM, REGION_VIEWS } from "@/lib/regions";
+import { defaultCamera, REGION_SCALE_CM, REGION_VIEWS, showcaseCamera } from "@/lib/regions";
 import type { AnchorInput } from "@/lib/types";
 import { buildBodyGeometries, loadBodyData, type EyeGeometryData } from "./bodyMesh";
 
@@ -419,7 +419,7 @@ export default function BodyViewer({
 
     const initial = bodyRef.current;
     const initialAspect = (container.clientWidth || 640) / (container.clientHeight || 560);
-    const cam = defaultCamera(initialAspect);
+    const cam = showcaseRef.current ? showcaseCamera(initialAspect) : defaultCamera(initialAspect);
     const camera = new THREE.PerspectiveCamera(34, initialAspect, 0.02, 80);
     camera.position.set(...cam.position);
 
@@ -434,10 +434,21 @@ export default function BodyViewer({
     controls.autoRotateSpeed = 1.4;
     controls.enableZoom = !showcaseRef.current;
     controls.enablePan = !showcaseRef.current;
+    // O OrbitControls grava touch-action: none ao conectar; na vitrine o toque
+    // vertical precisa rolar a página (o giro fica no arrasto horizontal).
+    if (showcaseRef.current) renderer.domElement.style.touchAction = "pan-y";
     controls.update();
+    let startAzimuth = 0;
     controls.addEventListener("start", () => {
       tweenRef.current = null;
       controls.autoRotate = false;
+      startAzimuth = controls.getAzimuthalAngle();
+    });
+    controls.addEventListener("end", () => {
+      // Toque que só rolou a página não girou a modelo: retoma o giro automático.
+      if (showcaseRef.current && Math.abs(controls.getAzimuthalAngle() - startAzimuth) < 0.03) {
+        controls.autoRotate = true;
+      }
     });
 
     // Luzes suaves: o ambiente já dá luz difusa, então a chave e o contorno ficam mais leves.
@@ -594,7 +605,7 @@ export default function BodyViewer({
         tweenTo(target, pos);
       },
       resetCamera() {
-        const c = defaultCamera(camera.aspect);
+        const c = showcaseRef.current ? showcaseCamera(camera.aspect) : defaultCamera(camera.aspect);
         tweenTo(new THREE.Vector3(...c.target), new THREE.Vector3(...c.position));
         if (showcaseRef.current) controls.autoRotate = true;
       },
@@ -791,7 +802,7 @@ export default function BodyViewer({
   useEffect(() => {
     const refs = sceneRefs.current;
     if (!refs) return;
-    const c = defaultCamera(refs.camera.aspect);
+    const c = showcaseRef.current ? showcaseCamera(refs.camera.aspect) : defaultCamera(refs.camera.aspect);
     refs.camera.position.set(...c.position);
     refs.controls.target.set(...c.target);
     refs.controls.update();

@@ -132,12 +132,6 @@ export default function LandingPage() {
               </div>
               <HeroShowcase />
             </div>
-
-            <div className="absolute -left-4 bottom-24 hidden animate-float rounded-2xl border border-white/10 bg-panel/95 px-4 py-3 shadow-2xl backdrop-blur sm:block">
-              <p className="text-[10px] uppercase tracking-[0.18em] text-muted">Proposta</p>
-              <p className="mt-1 font-display text-lg text-cream">Aprovada</p>
-              <p className="text-[11px] text-copper">pelo link do cliente</p>
-            </div>
           </div>
         </div>
       </section>

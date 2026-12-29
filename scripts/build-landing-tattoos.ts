@@ -30,22 +30,23 @@ interface ShowcaseDef {
 }
 
 const DEFS: ShowcaseDef[] = [
-  // Frente
-  { file: "vintage/rosa-old-school.png", at: [-0.45, 1.06], side: "front", widthCm: 6, heightCm: 8, featured: true },
-  { file: "vintage/andorinha-friends.png", at: [0.45, 1.06], side: "front", widthCm: 5, heightCm: 6, featured: true },
-  { file: "black-tribal-butterfly-tattoo-design.png", at: [-0.31, 1.21], side: "front", widthCm: 5, heightCm: 5, rotation: 15 },
-  { file: "floral-star-line-art.png", at: [0.14, 1.36], side: "front", widthCm: 4, heightCm: 4 },
-  { file: "black-flourish-heart-with-swirling-scrolls.png", at: [0.02, 1.31], side: "front", widthCm: 5, heightCm: 6, featured: true },
-  { file: "abstract-hummingbird-and-flower-line-art.png", at: [-0.09, 1.13], side: "front", widthCm: 6, heightCm: 8, featured: true },
-  { file: "celtic-knotwork-crescent-moon.png", at: [0.07, 1.02], side: "front", widthCm: 4, heightCm: 5 },
-  { file: "detailed-black-and-white-swallowtail-butterfly.png", at: [0.12, 0.78], side: "front", widthCm: 10, heightCm: 9 },
-  { file: "rose-illustration.png", at: [-0.11, 0.68], side: "front", widthCm: 8, heightCm: 11, featured: true },
-  { file: "crescent-moon-wolf.png", at: [-0.15, 0.38], side: "front", widthCm: 5, heightCm: 7 },
-  { file: "vintage/navio-vela.png", at: [0.15, 0.38], side: "front", widthCm: 6, heightCm: 8 },
+  // Frente · braço direito em A-pose desce para fora (~33°); arte acompanha o braço
+  { file: "vintage/rosa-old-school.png", at: [-0.25, 1.27], side: "front", widthCm: 6.5, heightCm: 8.5, rotation: -33, featured: true },
+  // Frente · antebraço esquerdo
+  { file: "vintage/andorinha-friends.png", at: [0.39, 1.12], side: "front", widthCm: 5.5, heightCm: 6.5, rotation: 33, featured: true },
+  { file: "black-tribal-butterfly-tattoo-design.png", at: [-0.31, 1.21], side: "front", widthCm: 5.5, heightCm: 5.5, rotation: -25 },
+  { file: "floral-star-line-art.png", at: [0.13, 1.35], side: "front", widthCm: 4.5, heightCm: 4.5 },
+  { file: "black-flourish-heart-with-swirling-scrolls.png", at: [0.02, 1.30], side: "front", widthCm: 6.5, heightCm: 7.5, featured: true },
+  { file: "abstract-hummingbird-and-flower-line-art.png", at: [-0.06, 1.09], side: "front", widthCm: 7, heightCm: 9, rotation: 12, featured: true },
+  { file: "celtic-knotwork-crescent-moon.png", at: [0.08, 0.94], side: "front", widthCm: 5, heightCm: 6, rotation: -10 },
+  { file: "detailed-black-and-white-swallowtail-butterfly.png", at: [0.11, 0.78], side: "front", widthCm: 11, heightCm: 10 },
+  { file: "rose-illustration.png", at: [-0.10, 0.67], side: "front", widthCm: 9, heightCm: 12, featured: true },
+  { file: "crescent-moon-wolf.png", at: [-0.14, 0.36], side: "front", widthCm: 6, heightCm: 8 },
+  { file: "vintage/navio-vela.png", at: [0.13, 0.36], side: "front", widthCm: 7, heightCm: 9 },
   // Costas
-  { file: "japanese-dragon-vector-image.png", at: [0, 1.22], side: "back", widthCm: 14, heightCm: 18 },
-  { file: "black-heraldic-eagle-with-spread-wings.png", at: [-0.12, 1.34], side: "back", widthCm: 8, heightCm: 8 },
-  { file: "black-and-white-sugar-skull-with-floral-ornaments.png", at: [0.1, 0.72], side: "back", widthCm: 10, heightCm: 12 },
+  { file: "japanese-dragon-vector-image.png", at: [0, 1.20], side: "back", widthCm: 16, heightCm: 20 },
+  { file: "black-heraldic-eagle-with-spread-wings.png", at: [-0.11, 1.33], side: "back", widthCm: 9, heightCm: 9 },
+  { file: "black-and-white-sugar-skull-with-floral-ornaments.png", at: [0.09, 0.57], side: "back", widthCm: 11, heightCm: 13 },
 ];
 
 function loadBodyData() {
