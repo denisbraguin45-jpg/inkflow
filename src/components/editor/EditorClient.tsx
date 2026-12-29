@@ -56,6 +56,8 @@ interface Props {
   defaultValidUntil: string;
   latestQuote: LatestQuoteProp | null;
   readOnly?: boolean;
+  /** Vitrine da página inicial: mostra a boneca branca. */
+  mannequin?: boolean;
 }
 
 interface QuoteForm {
@@ -90,6 +92,7 @@ export default function EditorClient({
   defaultValidUntil,
   latestQuote,
   readOnly = false,
+  mannequin = false,
 }: Props) {
   const router = useRouter();
   const store = useEditorStore();
@@ -576,6 +579,7 @@ export default function EditorClient({
               selectedId={store.selectedId}
               onBodyClick={handleBodyClick}
               apiRef={viewerApi}
+              mannequin={mannequin}
               className="h-full w-full"
             />
 

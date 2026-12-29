@@ -9,8 +9,8 @@ import { LANDING_BODY, LANDING_TATTOOS, type LandingTattoo } from "@/lib/landing
 const BodyViewer = dynamic(() => import("@/components/viewer/BodyViewer"), {
   ssr: false,
   loading: () => (
-    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#e3ddd3] px-6 text-center text-xs text-[#6f665c]">
-      <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#b9ad9e] border-t-[#5d5348]" />
+    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#1a1917] px-6 text-center text-xs text-[#b9ad9e]">
+      <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#4a453f] border-t-[#e0a35a]" />
       Carregando a modelo 3D...
     </div>
   ),
@@ -46,7 +46,7 @@ export default function HeroShowcase() {
   return (
     <div className="relative">
       <div className="relative h-[470px] w-full overflow-hidden sm:h-[520px]">
-        <BodyViewer body={LANDING_BODY} tattoos={LANDING_TATTOOS} apiRef={apiRef} showcase className="h-full w-full" />
+        <BodyViewer body={LANDING_BODY} tattoos={LANDING_TATTOOS} apiRef={apiRef} showcase mannequin className="h-full w-full" />
 
         <div className="pointer-events-none absolute left-4 top-4 rounded-xl border border-white/10 bg-black/55 px-3 py-2 text-[11px] text-cream backdrop-blur">
           {LANDING_TATTOOS.length} artes no corpo · catálogo CC0

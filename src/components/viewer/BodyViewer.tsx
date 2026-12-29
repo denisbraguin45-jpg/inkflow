@@ -60,6 +60,8 @@ interface Props {
   initialFocus?: TattooFocus | null;
   /** Vitrine da página inicial: gira devagar, sem zoom/pan e libera a rolagem vertical no toque. */
   showcase?: boolean;
+  /** Boneca branca de estúdio (vitrine e demonstração): pele, cabelo e olhos brancos, sem textura de pele. */
+  mannequin?: boolean;
   className?: string;
 }
 
@@ -124,6 +126,26 @@ function loadTexture(url: string): Promise<THREE.Texture> {
 }
 
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
+
+/** Versão branca de uma textura com transparência (fios de cabelo brancos). */
+function loadWhiteTexture(url: string): Promise<THREE.Texture> {
+  return loadTexture(url).then((src) => {
+    const img = src.image as HTMLImageElement;
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth || img.width || 512;
+    c.height = img.naturalHeight || img.height || 512;
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    ctx.globalCompositeOperation = "source-in";
+    ctx.fillStyle = "#f4f1ec";
+    ctx.fillRect(0, 0, c.width, c.height);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = MAX_ANISOTROPY;
+    tex.needsUpdate = true;
+    return tex;
+  });
+}
 
 function loadImage(url: string): Promise<HTMLImageElement> {
   const cached = imageCache.get(url);
@@ -225,15 +247,22 @@ function makeShadowTexture(): THREE.CanvasTexture {
 }
 
 /** Fundo de estúdio: parede clara em gradiente radial, como numa foto de catálogo. */
-function makeBackdropTexture(): THREE.CanvasTexture {
+function makeBackdropTexture(dark = false): THREE.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext("2d")!;
   const g = ctx.createRadialGradient(256, 190, 20, 256, 256, 400);
-  g.addColorStop(0, "#f6f1ea");
-  g.addColorStop(0.5, "#ebe4d9");
-  g.addColorStop(1, "#d8cfc2");
+  if (dark) {
+    // Estúdio escuro: faz a boneca branca e as artes se destacarem.
+    g.addColorStop(0, "#3a3733");
+    g.addColorStop(0.5, "#262422");
+    g.addColorStop(1, "#141312");
+  } else {
+    g.addColorStop(0, "#f6f1ea");
+    g.addColorStop(0.5, "#ebe4d9");
+    g.addColorStop(1, "#d8cfc2");
+  }
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 512, 512);
   const tex = new THREE.CanvasTexture(c);
@@ -322,6 +351,7 @@ export default function BodyViewer({
   apiRef,
   initialFocus = null,
   showcase = false,
+  mannequin = false,
   className,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -343,6 +373,8 @@ export default function BodyViewer({
   clickRef.current = onBodyClick;
   const showcaseRef = useRef(showcase);
   showcaseRef.current = showcase;
+  const mannequinRef = useRef(mannequin);
+  mannequinRef.current = mannequin;
 
   const sceneRefs = useRef<{
     renderer: THREE.WebGLRenderer;
@@ -406,10 +438,11 @@ export default function BodyViewer({
     renderer.shadowMap.enabled = false;
     container.appendChild(renderer.domElement);
 
+    const mannequinMode = mannequinRef.current;
     const scene = new THREE.Scene();
-    const backdrop = makeBackdropTexture();
+    const backdrop = makeBackdropTexture(mannequinMode);
     scene.background = backdrop;
-    scene.fog = new THREE.Fog("#e6dfd4", 2.8, 7.5);
+    scene.fog = new THREE.Fog(mannequinMode ? "#1c1b19" : "#e6dfd4", 2.8, 7.5);
 
     // Iluminação de estúdio (RoomEnvironment, CC0 do Three.js) para reflexos suaves na pele.
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -466,7 +499,7 @@ export default function BodyViewer({
     // Piso de estúdio (concreto claro) sob o modelo
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(8, 64),
-      new THREE.MeshStandardMaterial({ color: new THREE.Color("#b7a897"), roughness: 0.96, metalness: 0 }),
+      new THREE.MeshStandardMaterial({ color: new THREE.Color(mannequinMode ? "#2c2a27" : "#b7a897"), roughness: 0.96, metalness: 0 }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -0.0015;
@@ -482,17 +515,31 @@ export default function BodyViewer({
     scene.add(shadow);
 
     // Pele: textura MakeHuman (poros, marcas, rosto e mãos) tingida pelo tom escolhido.
-    const bodyMaterial = new THREE.MeshPhysicalMaterial({
-      color: skinGain(initial.gender, initial.skinTone),
-      roughness: 0.6,
-      metalness: 0,
-      clearcoat: 0.05,
-      clearcoatRoughness: 0.6,
-      sheen: 0.3,
-      sheenRoughness: 0.55,
-      sheenColor: new THREE.Color("#ffd9c2"),
-      envMapIntensity: 0.25,
-    });
+    const bodyMaterial = new THREE.MeshPhysicalMaterial(
+      mannequinMode
+        ? {
+            color: new THREE.Color("#f4f1ec"),
+            roughness: 0.68,
+            metalness: 0,
+            clearcoat: 0.04,
+            clearcoatRoughness: 0.8,
+            sheen: 0.15,
+            sheenRoughness: 0.7,
+            sheenColor: new THREE.Color("#ffffff"),
+            envMapIntensity: 0.35,
+          }
+        : {
+            color: skinGain(initial.gender, initial.skinTone),
+            roughness: 0.6,
+            metalness: 0,
+            clearcoat: 0.05,
+            clearcoatRoughness: 0.6,
+            sheen: 0.3,
+            sheenRoughness: 0.55,
+            sheenColor: new THREE.Color("#ffd9c2"),
+            envMapIntensity: 0.25,
+          },
+    );
     const initialGeometries = buildBodyGeometries(data, initial);
     const bodyMesh = new THREE.Mesh(initialGeometries.body, bodyMaterial);
     bodyMesh.name = "body";
@@ -539,27 +586,44 @@ export default function BodyViewer({
     scene.add(decalGroup);
 
     // Texturas (pele, cabelo e olhos — todas CC0 do MakeHuman)
-    loadTexture(skinUrl(initial.gender))
-      .then((tex) => {
-        if (sceneRefs.current?.bodyMaterial !== bodyMaterial) return;
-        bodyMaterial.map = tex;
-        bodyMaterial.needsUpdate = true;
-      })
-      .catch(() => {});
-    loadTexture(hairUrl(initial.gender))
-      .then((tex) => {
-        if (sceneRefs.current?.hairMaterial !== hairMaterial) return;
-        hairMaterial.map = tex;
-        hairMaterial.needsUpdate = true;
-      })
-      .catch(() => {});
-    loadTexture("/models/eye-brown.png")
-      .then((tex) => {
-        if (sceneRefs.current?.eyeMaterial !== eyeMaterial) return;
-        eyeMaterial.map = tex;
-        eyeMaterial.needsUpdate = true;
-      })
-      .catch(() => {});
+    if (mannequinMode) {
+      // Boneca branca: cabelo branco (mantém o recorte dos fios) e olhos brancos, sem textura de pele.
+      loadWhiteTexture(hairUrl(initial.gender))
+        .then((tex) => {
+          if (sceneRefs.current?.hairMaterial !== hairMaterial) {
+            tex.dispose();
+            return;
+          }
+          hairMaterial.map = tex;
+          hairMaterial.color.set("#ffffff");
+          hairMaterial.needsUpdate = true;
+        })
+        .catch(() => {});
+      eyeMaterial.alphaTest = 0;
+      eyeMaterial.needsUpdate = true;
+    } else {
+      loadTexture(skinUrl(initial.gender))
+        .then((tex) => {
+          if (sceneRefs.current?.bodyMaterial !== bodyMaterial) return;
+          bodyMaterial.map = tex;
+          bodyMaterial.needsUpdate = true;
+        })
+        .catch(() => {});
+      loadTexture(hairUrl(initial.gender))
+        .then((tex) => {
+          if (sceneRefs.current?.hairMaterial !== hairMaterial) return;
+          hairMaterial.map = tex;
+          hairMaterial.needsUpdate = true;
+        })
+        .catch(() => {});
+      loadTexture("/models/eye-brown.png")
+        .then((tex) => {
+          if (sceneRefs.current?.eyeMaterial !== eyeMaterial) return;
+          eyeMaterial.map = tex;
+          eyeMaterial.needsUpdate = true;
+        })
+        .catch(() => {});
+    }
 
     sceneRefs.current = {
       renderer,
@@ -776,6 +840,7 @@ export default function BodyViewer({
   useEffect(() => {
     const refs = sceneRefs.current;
     if (!refs || !data) return;
+    if (mannequinRef.current) return;
     const gender = body.gender;
     const gain = skinGain(gender, body.skinTone);
     refs.bodyMaterial.color.setRGB(gain.r, gain.g, gain.b);
@@ -938,7 +1003,11 @@ export default function BodyViewer({
   }, [bodyKey, decalKey, data]);
 
   return (
-    <div ref={containerRef} className={`relative ${className ?? "h-full w-full"}`} style={{ background: STAGE_BG }}>
+    <div
+      ref={containerRef}
+      className={`relative ${className ?? "h-full w-full"}`}
+      style={{ background: mannequin ? "#1a1917" : STAGE_BG }}
+    >
       {!data && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center text-xs text-[#6f665c]">
           {!loadError && (

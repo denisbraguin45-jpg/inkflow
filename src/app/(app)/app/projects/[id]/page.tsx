@@ -119,6 +119,7 @@ export default async function ProjectEditorPage({
       studioName={studio.name}
       studioWhatsapp={studio.whatsapp}
       readOnly={isDemoEmail(user.email)}
+      mannequin={vitrine}
       baseUrl={baseUrl}
       defaultValidUntil={defaultValidUntil}
       latestQuote={

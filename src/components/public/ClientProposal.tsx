@@ -144,6 +144,7 @@ export default function ClientProposal({
                 tattoos={tattoosForViewer}
                 apiRef={apiRef}
                 initialFocus={initialFocus}
+                mannequin={!!showcaseIds}
                 className="h-full w-full"
               />
               {!showcaseIds && (
