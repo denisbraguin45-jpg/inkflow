@@ -17,8 +17,8 @@ const MODALITIES = [
     unit: "/mês",
     badge: "Sem fidelidade",
     detail: "Renovação a cada mês.",
-    initial: "R$ 300,00",
-    initialDetail: "R$ 200,00 de implementação + R$ 100,00 da primeira mensalidade",
+    initial: "R$ 200,00",
+    initialDetail: "R$ 200,00 de implementação + R$ 100,00 da primeira mensalidade − R$ 100,00 do mês grátis",
     highlight: false,
   },
   {
@@ -28,8 +28,8 @@ const MODALITIES = [
     unit: "",
     badge: "25% de desconto",
     detail: "6 meses · R$ 75,00/mês",
-    initial: "R$ 650,00",
-    initialDetail: "R$ 200,00 de implementação + R$ 450,00 do primeiro semestre",
+    initial: "R$ 550,00",
+    initialDetail: "R$ 200,00 de implementação + R$ 450,00 do primeiro semestre − R$ 100,00 do mês grátis",
     highlight: false,
   },
   {
@@ -39,8 +39,8 @@ const MODALITIES = [
     unit: "",
     badge: "50% de desconto",
     detail: "12 meses · R$ 50,00/mês",
-    initial: "R$ 800,00",
-    initialDetail: "R$ 200,00 de implementação + R$ 600,00 do primeiro ano",
+    initial: "R$ 700,00",
+    initialDetail: "R$ 200,00 de implementação + R$ 600,00 do primeiro ano − R$ 100,00 do mês grátis",
     highlight: true,
   },
 ];
@@ -57,8 +57,8 @@ export default function PricingPage() {
         </h1>
         <p className="mt-5 max-w-2xl text-[16px] leading-relaxed text-muted">
           Todos os planos incluem o simulador 3D, a biblioteca de desenhos, o orçamento editável e o
-          link privado de proposta para o cliente aprovar. A implementação é paga uma única vez e a
-          recorrência é depois de 1 mês para todos os planos.
+          link privado de proposta para o cliente aprovar. A implementação é paga uma única vez e dá
+          1 mês grátis (R$ 100,00 de desconto). A recorrência é depois de 1 mês para todos os planos.
         </p>
 
         <div className="mt-12 grid gap-4 md:grid-cols-3">
@@ -100,6 +100,7 @@ export default function PricingPage() {
             <p className="font-display text-xl text-cream">Implementação</p>
             <p className="mt-1 text-sm leading-relaxed text-muted">
               Pagamento único: configuração do estúdio, catálogo de modelos prontos e treinamento de uso.
+              Inclui 1 mês grátis (R$ 100,00 de desconto no investimento inicial).
             </p>
           </div>
           <p className="shrink-0 font-display text-3xl text-copper tabular-nums">R$ 200,00</p>
@@ -107,7 +108,8 @@ export default function PricingPage() {
 
         <div className="mt-6 rounded-2xl border border-line bg-panel2/50 p-5 text-xs leading-relaxed text-muted">
           O investimento inicial soma a implementação de R$ 200,00 e a primeira cobrança da modalidade
-          escolhida. A recorrência é depois de 1 mês para todos os planos. A cobrança é combinada
+          escolhida, menos R$ 100,00 do mês grátis da implementação. A recorrência é depois de 1 mês
+          para todos os planos. A cobrança é combinada
           diretamente com o estúdio nesta etapa: após a aprovação do acesso, o administrador envia as
           instruções de pagamento e ativa o plano escolhido. Não há cobrança automática no cartão pelo
           site. Consulte os{" "}

@@ -12,7 +12,7 @@ export const PLANS: Record<string, PlanLimits> = {
   founder: {
     label: "Fundador",
     priceLabel: "R$ 200 de implementação + R$ 100/mês",
-    description: "Implementação de R$ 200 (pagamento único) + R$ 100/mês. Semestral R$ 450 e anual R$ 600. A recorrência é depois de 1 mês.",
+    description: "Implementação de R$ 200 (pagamento único) com 1 mês grátis (R$ 100 de desconto) + R$ 100/mês. Semestral R$ 450 e anual R$ 600. A recorrência é depois de 1 mês.",
     activeProjects: 50,
     assets: 300,
     users: 1,
