@@ -887,8 +887,9 @@ export default function BodyViewer({
       try {
         textures = await Promise.all(
           currentTattoos.map((t) => {
-            if (selectedNow === t.id) {
+            if (selectedNow === t.id || mannequinRef.current) {
               // Selecionada: mistura normal com brilho cobre, para destacar a camada ativa.
+              // Boneca branca: arte original com fundo transparente (sem a textura de tinta multiplicada).
               return loadTexture(t.assetUrl).catch(() => null);
             }
             return buildInkTexture(t.assetUrl, t.opacity).catch(() => null);
@@ -899,7 +900,7 @@ export default function BodyViewer({
       }
       if (buildId !== decalBuildRef.current) {
         textures.forEach((tex, i) => {
-          if (tex && currentTattoos[i]?.id !== selectedNow) tex.dispose();
+          if (tex && currentTattoos[i]?.id !== selectedNow && !mannequinRef.current) tex.dispose();
         });
         return;
       }
@@ -955,7 +956,28 @@ export default function BodyViewer({
 
         const isSelected = selectedNow === t.id;
         let mat: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial;
-        if (isSelected) {
+        let ownTexture = !isSelected;
+        if (!isSelected && mannequinRef.current) {
+          // Boneca branca: arte transparente aplicada direto na superfície, sem caixa de fundo.
+          const map = tex.clone();
+          map.needsUpdate = true;
+          map.wrapS = THREE.ClampToEdgeWrapping;
+          map.wrapT = THREE.ClampToEdgeWrapping;
+          const rep = INK_WRAP / padFactor;
+          map.repeat.set(rep, rep);
+          map.offset.set((1 - rep) / 2, (1 - rep) / 2);
+          mat = new THREE.MeshBasicMaterial({
+            map,
+            transparent: true,
+            opacity: Math.min(1, Math.max(0.05, t.opacity)),
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -4,
+            polygonOffsetUnits: -4,
+            toneMapped: false,
+          });
+          ownTexture = true;
+        } else if (isSelected) {
           // Textura original (com alpha) sobre a caixa aumentada: repete na mesma proporção da arte.
           tex.wrapS = THREE.ClampToEdgeWrapping;
           tex.wrapT = THREE.ClampToEdgeWrapping;
@@ -993,7 +1015,7 @@ export default function BodyViewer({
           });
         }
         const mesh = new THREE.Mesh(decalGeo, mat);
-        mesh.userData.ownTexture = !isSelected;
+        mesh.userData.ownTexture = ownTexture;
         mesh.renderOrder = 2;
         mesh.raycast = () => {};
         decalGroup.add(mesh);
