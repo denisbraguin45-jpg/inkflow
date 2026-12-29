@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import sharp from "sharp";
+import { normalizeAssetImage } from "@/lib/assetImage";
 import { getStudioContext } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { DEMO_READONLY_MESSAGE, isDemoEmail } from "@/lib/demo";
@@ -67,7 +68,9 @@ export async function POST(req: Request) {
       if (Math.min(width, height) < MIN_SIDE) {
         return NextResponse.json({ error: "SVG vazio ou pequeno demais." }, { status: 400 });
       }
-      const fileName = await saveUpload(studioId, new Uint8Array(png.data), "png");
+      const normalized = await normalizeAssetImage(png.data).catch(() => null);
+      const svgBytes = normalized?.changed ? normalized.bytes : png.data;
+      const fileName = await saveUpload(studioId, new Uint8Array(svgBytes), "png");
       const asset = await prisma.tattooAsset.create({
         data: {
           studioId,
@@ -75,7 +78,7 @@ export async function POST(req: Request) {
           category,
           fileName,
           mime: "image/png",
-          size: png.data.byteLength,
+          size: svgBytes.byteLength,
           width,
           height,
         },
@@ -97,30 +100,40 @@ export async function POST(req: Request) {
     }
   }
 
-  // Imagens comuns: confere dimensões reais no servidor.
+  // Imagens comuns: confere dimensões e, se houver fundo branco conectado à
+  // borda, salva como PNG transparente (PNG, JPG ou WebP).
+  let storedBytes: Uint8Array = input;
+  let storedMime = file.type;
+  let storedExt = file.type === "image/jpeg" ? "jpg" : file.type === "image/webp" ? "webp" : "png";
+  let normalized: Awaited<ReturnType<typeof normalizeAssetImage>> | null = null;
   try {
     const meta = await sharp(Buffer.from(input)).metadata();
     if ((meta.width ?? 0) < MIN_SIDE || (meta.height ?? 0) < MIN_SIDE) {
       return NextResponse.json({ error: "Imagem muito pequena: use pelo menos 128 px no menor lado." }, { status: 400 });
     }
+    normalized = await normalizeAssetImage(input);
     if (!width || !height) {
-      width = meta.width ?? 0;
-      height = meta.height ?? 0;
+      width = normalized.width;
+      height = normalized.height;
     }
   } catch {
     return NextResponse.json({ error: "Não foi possível ler esta imagem." }, { status: 400 });
   }
+  if (normalized?.changed) {
+    storedBytes = new Uint8Array(normalized.bytes);
+    storedMime = "image/png";
+    storedExt = "png";
+  }
 
-  const ext = file.type === "image/jpeg" ? "jpg" : file.type === "image/webp" ? "webp" : "png";
-  const fileName = await saveUpload(studioId, input, ext);
+  const fileName = await saveUpload(studioId, storedBytes, storedExt);
   const asset = await prisma.tattooAsset.create({
     data: {
       studioId,
       name,
       category,
       fileName,
-      mime: file.type,
-      size: input.byteLength,
+      mime: storedMime,
+      size: storedBytes.byteLength,
       width,
       height,
     },

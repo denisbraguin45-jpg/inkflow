@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { normalizeAssetImage } from "./assetImage";
 import { prisma } from "./db";
 
 /**
@@ -32,9 +33,42 @@ export async function deleteUpload(relativePath: string): Promise<void> {
   }
 }
 
+type CachedAsset = { bytes: Buffer; mime: string };
+
+const cacheHost = globalThis as unknown as { __inkflowAssetCache?: Map<string, Promise<CachedAsset>> };
+const assetCache = (cacheHost.__inkflowAssetCache ??= new Map());
+
+/**
+ * Lê um upload para exibição no app. Arquivos com fundo branco (inclusive os
+ * enviados antes desta regra) saem como PNG transparente, sem alterar o banco.
+ */
+export function readUploadAsset(relativePath: string, mime: string): Promise<CachedAsset> {
+  if (mime === "image/svg+xml") return readUpload(relativePath).then((bytes) => ({ bytes, mime }));
+  const key = `${relativePath}|${mime}`;
+  const hit = assetCache.get(key);
+  if (hit) return hit;
+  const job = (async (): Promise<CachedAsset> => {
+    const bytes = await readUpload(relativePath);
+    try {
+      const normalized = await normalizeAssetImage(bytes);
+      if (normalized.changed) return { bytes: normalized.bytes, mime: "image/png" };
+    } catch {
+      /* arquivo inválido: devolve o original */
+    }
+    return { bytes, mime };
+  })();
+  assetCache.set(key, job);
+  if (assetCache.size > 80) {
+    const oldest = assetCache.keys().next().value;
+    if (oldest) assetCache.delete(oldest);
+  }
+  job.catch(() => assetCache.delete(key));
+  return job;
+}
+
 export async function uploadToDataUrl(relativePath: string, mime: string): Promise<string> {
-  const bytes = await readUpload(relativePath);
-  return `data:${mime};base64,${bytes.toString("base64")}`;
+  const asset = await readUploadAsset(relativePath, mime);
+  return `data:${asset.mime};base64,${asset.bytes.toString("base64")}`;
 }
 
 export function mimeFromFileName(fileName: string): string {

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import { prisma } from "@/lib/db";
-import { readUpload } from "@/lib/storage";
+import { readUploadAsset } from "@/lib/storage";
 import type { QuoteSnapshot } from "@/lib/types";
 
 type Ctx = { params: Promise<{ token: string }> };
@@ -24,7 +24,7 @@ export async function GET(_req: Request, { params }: Ctx) {
       if (!t.assetId) continue;
       const asset = await prisma.tattooAsset.findUnique({ where: { id: t.assetId } });
       if (!asset) continue;
-      art = await readUpload(asset.fileName);
+      art = (await readUploadAsset(asset.fileName, asset.mime)).bytes;
       break;
     }
   } catch {
